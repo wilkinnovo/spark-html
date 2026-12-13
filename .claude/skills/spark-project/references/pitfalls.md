@@ -40,10 +40,10 @@ tree-wide before components boot; fixed via retry-after-ancestor-ready.
 - **SSR never runs the page's own `<script>`.** Display values computed by
   page-script helpers render blank server-side. Compute them in the MODULE
   data source (tabtube `lib/search.js` is the reference pattern).
-- **The scanner cannot parse regex literals containing a quote.** Since the
-  M3.1 tail (0.30) it warns loudly naming the fix (`new RegExp()` or an
-  imported module) instead of silently misreading the line. Everything else
-  is string-aware now — see the historical entry below.
+- **The scanner is regex-literal-aware since 1.9** (`script.js › litEnd`; the
+  0.30 quote-in-regex warning is gone because the case works). Residual: a
+  regex directly after `)` — `if (x) /re/.test(y)` — is read as division,
+  i.e. the pre-1.9 behavior for that one line. Still a scanner, not a parser.
 
 ## Fixed at v1-prep (historical — do not re-report as live)
 
@@ -406,3 +406,50 @@ mark-all-read → `notifications` ping → unread clears. Rule of thumb it
 pinned: on a live-declared table, write-then-refresh() is a double fetch —
 delete the refresh; on param-driven sources, refresh() is required and is
 not polling.
+
+## 1.9 convergence (2026-12) — composition bugs, and why the gates missed them
+
+Full record: `proposal-1.9.md` (root, untracked). 43 defects reproduced in real
+Chrome against the shipped 1.8.2 bundle while all 1,163 assertions were green.
+The lessons that must not be relearned:
+
+- **Each feature was correct alone; the bugs lived where features meet** (loop
+  in a loop, component in a loop or slot, `await` next to a store). The old
+  fuzz never composed components. `test/fuzz2.js` does, against an
+  INDEPENDENT reference renderer — keep it in `npm test`.
+- **A convergence oracle (patched == fresh) cannot see a render that is wrong
+  both ways.** The 1.5.0 nested-`each` regression (`makeLoopProto` getter read
+  `this.__b`; `this` is the innermost row) shipped with "fuzz 4000/4000".
+- **A gate that compares modes only with each other passes when all modes are
+  equally dead.** The relocation fixture wired its buttons with `@click` —
+  never Spark syntax — so no handler ran in any mode. It now uses
+  `onclick={…}` and the spec asserts absolute anchors. `@event` warns at
+  runtime and in the language server/devtools; never "fix" a typo to `@click`.
+- **fuzz.js fails on any `[spark]` line.** Its table template silently never
+  rendered for months (dom-shim `TextNode` had no `.data`).
+- **Props/slots have ONE rule now:** a placeholder's dynamic attributes and
+  slot content belong to the scope that wrote them and are patched by that
+  scope's walk at the component boundary (`pushProps`, `ownerOf`,
+  `__sparkLent`). Do not reintroduce a second delivery path
+  (`__sparkReactiveProps`, `__sparkPend`, `patchSlots` are gone on purpose).
+- **Hydration boots a subtree DETACHED.** A flush that lands then parks itself
+  (`__sparkParked`) and is re-run at the swap in `resolveImportNode`. The
+  first 1.9 prototype passed the suite and 10,000 fuzz scenarios and still
+  broke SSR hydration of a child prop — only the relocation gate caught it.
+  Corpus case: `hy-hydrate-slow-parent-child-prop`.
+- **The dev overlay is `dist/overlay.js`, loaded on demand** — that is what
+  funded 1.9 (-698 B). It resolves next to `spark.js`. NOT yet verified on
+  esm.sh (path-rewriting CDN): check before releasing; worst case is
+  console-only there.
+- **Top-level functions are real declarations named `f$`** with `f=f$;`
+  hoisted to the top of the script — so they hoist and never fuse with the
+  next statement. `f$` shows in stack traces by design.
+- **`spark build` (spark-html-bun 1.1.0) was broken for every registry
+  install** with a bare import in a public `.html`: the copy filter tested
+  the absolute path, and every registry install lives under `node_modules`.
+  The test used a symlink and could not see it. Tests that install a package
+  must install it as a REAL directory.
+- **Documented limits left on purpose** (docs → Limits; asserted to still fail
+  in `e2e/corpus.spec.js › KNOWN_LIMITS`): props arrive after the script runs,
+  coarse `$:` re-runs on store writes, store `delete` / objects in a `Map`,
+  one component name per basename, `each` only on `<template>`.

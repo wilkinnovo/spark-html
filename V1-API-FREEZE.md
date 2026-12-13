@@ -48,7 +48,7 @@ Component-script builtins `useStore(name)` and `props` (documented): **stable**.
 `{expr}` interpolation · literal `{{`/`}}` (documented) · `$:` reactive
 statements · directives `import`, `each`/`each…as key`, `if`/`else`/`else-if`,
 `await`/`then`/`catch`, `bind:*`, `on*` handlers, `<template>`, `<slot>` · props
-(now reactive for whole-value `{expr}` since 0.29) · scoped `<style>` · scoped
+(reactive since 0.29; since 1.9 for mixed text too, in every placement) · scoped `<style>` · scoped
 `<script>` with top-level `let/const` as component state. These are the concept
 count the whole pitch rests on — frozen.
 
