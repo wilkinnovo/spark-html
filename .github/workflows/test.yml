@@ -1,0 +1,31 @@
+name: test
+
+# The unit suites, both fuzzers, the size gate and the ecosystem check on every
+# push and PR. They used to run only inside the publish-* workflows, i.e. when a
+# release was already being cut.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test (unit suites, fuzz, size gate, ecosystem check)
+        run: bun run test

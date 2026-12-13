@@ -34,10 +34,10 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.4"
 
       - name: Install root dependencies (build-dist needs esbuild)
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Install xvfb
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
@@ -69,12 +69,16 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.4"
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
       # Same convergence oracle as the per-PR fuzz.js 500 in npm test, at
       # nightly scale. Iteration count is the script's argv knob.
       - name: Convergence fuzz — 5,000 iterations
         run: node packages/spark/test/fuzz.js 5000
+
+      # The structural, reference-checked fuzzer (fuzz2.js 500 runs in npm test).
+      - name: Structural fuzz — 10,000 scenarios
+        run: node packages/spark/test/fuzz2.js 10000
