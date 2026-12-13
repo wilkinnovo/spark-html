@@ -6,7 +6,8 @@
 // slots; script-less; nested imports) — and for every construct also emits
 // the HTML it MUST render, computed in plain JS. Each scenario is then
 // mutated in place and by replacement and checked three ways against that
-// reference: first render, patched render, fresh mount of the final state.
+// reference: first render, patched render, fresh mount of the final state,
+// and hydration over a prerender-shaped host.
 // A scenario that logs a [spark] warning fails too.
 // usage: node packages/spark/test/fuzz2.js [N=500] [seed=1] [--verbose]
 import { body, parseHTML } from './dom-shim.js';
@@ -137,6 +138,16 @@ async function scenario(seed, sid) {
   const ow = console.warn, oe = console.error;
   console.warn = (...a) => noise.push(a.join(' ')); console.error = (...a) => noise.push(a.join(' '));
   try {
+    // Hydration leg: the same component over a prerender-shaped host (import
+    // AND name already present → resolveImportNode boots it DETACHED, then
+    // swaps it in). It must render exactly what a plain client mount does.
+    const hname = `hz${sid}`;
+    component(hname, g.markup + g.script(g.state));
+    body.childNodes = [];
+    parseHTML(`<div import="${hname}" name="${hname}"><p>prerendered</p></div>`, body);
+    await mount(body, { quiet: true });
+    await settle(); await settle();
+    const hydrated = ser(body.querySelector(`[name="${hname}"]`));
     const name = `fz${sid}`;
     component(name, g.markup + g.script(g.state));
     body.childNodes = [];
@@ -164,26 +175,27 @@ async function scenario(seed, sid) {
     const fresh = ser(body.querySelector(`[name="${fname}"]`));
     const want = g.reference(final);
     const init = g.reference(g.state);
-    return { ok: patched === want && fresh === want, okPatched: patched === want, okFresh: fresh === want, okInit: first === init, patched, fresh, want, log, noise, markup: g.markup };
+    return { ok: patched === want && fresh === want && hydrated === init, okPatched: patched === want, okFresh: fresh === want, okInit: first === init, okHyd: hydrated === init, hydrated, patched, fresh, want, log, noise, markup: g.markup };
   } finally { console.warn = ow; console.error = oe; }
 }
 
-let pass = 0, fail = 0, noisy = 0, badInit = 0, badPatched = 0, badFresh = 0; const firstFails = []; const byMut = {}; const byClass = {};
+let pass = 0, fail = 0, noisy = 0, badInit = 0, badPatched = 0, badFresh = 0, badHyd = 0; const firstFails = []; const byMut = {}; const byClass = {};
 for (let i = 0; i < N; i++) {
   let r;
-  try { r = await scenario(SEED + i, i); } catch (e) { r = { ok: false, okInit: false, okPatched: false, okFresh: false, patched: 'THREW ' + e.message, fresh: '', want: '', log: [], noise: [], markup: '' }; }
+  try { r = await scenario(SEED + i, i); } catch (e) { r = { ok: false, okInit: false, okPatched: false, okFresh: false, okHyd: false, patched: 'THREW ' + e.message, fresh: '', want: '', log: [], noise: [], markup: '' }; }
   if (r.noise.length) { noisy++; if (process.env.SHOW_NOISE && noisy <= 4) console.log('NOISE seed', SEED + i, '\n  markup:', r.markup, '\n  log:', r.log.join(' , '), '\n  ', [...new Set(r.noise)].slice(0, 3).join('\n   ')); }
   { const cls = !/import=/.test(r.markup) ? 'no component imports' : /<template each[^>]*>(?:(?!<\/template>)[\s\S])*import=/.test(r.markup) ? 'import inside an each block' : 'imports outside each blocks'; const c = (byClass[cls] ||= [0, 0, 0]); c[0]++; if (!(r.ok && r.okInit)) c[1]++; if (!r.okInit) c[2]++; }
   if (!r.okInit) badInit++;
   if (!r.okPatched) badPatched++;
   if (!r.okFresh) badFresh++;
+  if (!r.okHyd) badHyd++;
   if (r.ok && r.okInit) pass++; else {
     fail++;
     for (const m of new Set(r.log.map((x) => x.replace('*', '')))) byMut[m] = (byMut[m] || 0) + 1;
     if (firstFails.length < (VERBOSE ? 3 : 0)) firstFails.push({ seed: SEED + i, ...r });
   }
 }
-console.log(`\nfuzz2: ${pass} correct, ${fail} WRONG of ${N} (seed ${SEED})  — wrong first render: ${badInit} · wrong after mutations: ${badPatched} · wrong fresh mount of final state: ${badFresh} · scenarios logging [spark] warnings: ${noisy}`);
+console.log(`\nfuzz2: ${pass} correct, ${fail} WRONG of ${N} (seed ${SEED})  — wrong first render: ${badInit} · wrong after mutations: ${badPatched} · wrong fresh mount of final state: ${badFresh} · wrong hydration over a prerendered host: ${badHyd} · scenarios logging [spark] warnings: ${noisy}`);
 if (process.env.BREAKDOWN) for (const [k, [n, bad, badFirst]] of Object.entries(byClass)) console.log(`  ${k}: ${bad} wrong of ${n} (${badFirst} already wrong on first render)`);
 for (const f of firstFails) console.log(`\n  seed ${f.seed}  init:${f.okInit} patched:${f.okPatched} fresh:${f.okFresh}\n  markup:  ${f.markup}\n  log:     ${f.log.join(' , ')}\n  patched: ${f.patched}\n  fresh:   ${f.fresh}\n  want:    ${f.want}\n  noise:   ${f.noise.slice(0, 3).join(' | ')}`);
 process.exit(fail || noisy ? 1 : 0);

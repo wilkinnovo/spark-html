@@ -80,8 +80,18 @@ for (const name of recipes.filter((n) => n === only)) {
       const h = await mount({ root: '<div import="page"></div>', components: { page: src } });
       await h.settle();
       if (!h.query(c.expect)) throw new Error(`mounted DOM lacks selector "${c.expect}"`);
+      // A recipe whose point is a button proves the button WORKS: click it and
+      // the page must change. (Two recipes once shipped `@click` — not Spark
+      // syntax — and passed, because rendering the button was all we checked.)
+      if (c.click) {
+        const { fireClick } = await import(join(ROOT, 'packages/spark-html-test-utils/src/index.js'));
+        const before = h.html();
+        fireClick(h.query(c.click));
+        await h.settle();
+        if (h.html() === before) throw new Error(`clicking "${c.click}" changed nothing — is its handler really wired (onclick={…})?`);
+      }
       h.cleanup();
-      ok(name, `mounted, "${c.expect}" rendered`);
+      ok(name, `mounted, "${c.expect}" rendered` + (c.click ? `, "${c.click}" click changes the page` : ''));
     } else if (c.type === 'ssr') {
       const { serve } = await import(join(ROOT, 'packages/spark-ssr/src/index.js'));
       const server = await serve({ root: dir, port: 0, quiet: true, watch: false });
