@@ -427,8 +427,15 @@ the 1.191–1.251 band of the eleven 1.8.2 nightlies — no change. First paint
 read 1.55× (1.9.0), then 2.41× = GATE FAIL and 1.67× on 1.9.1; a headless
 A/B over 60 alternating rounds put 1.8.2 / 1.9.0 / 1.9.1 at 86.5 / 86.8 /
 87.4 ms, so the fail was the single-sample noise benchmarks.md documents
-(1.8.2 itself read 2.27× once). README, docs and the home page carry a
-labeled "1.9 re-check" line; their tables stay the 1.8.0 definitive. Lessons: pitfalls.md "1.9
+(1.8.2 itself read 2.27× once). The owner then ran the 1.9.1 DEFINITIVE
+(2026-12-13, count=25 windowed, Omarchy + the distro's Chromium — a
+different system from every earlier ledger block): CPU geomean 1.170×, run
+memory 1.47×, first paint 2.06× single-sample. README, core README, docs
+Performance and the home page carry that table; first paint is left out of
+it on purpose and the old "first paint at parity" line is retired (it
+described the previous system). bench/krausest/run.sh now finds the
+distro's `chromium` when there is no snap and stops early when no browser
+exists. Lessons: pitfalls.md "1.9
 convergence"; release post: website blog `1-9-0-what-you-write-is-what-renders`.
 Open, website only, older than 1.9: a blog post hard-loaded by its URL does
 not hydrate (relative imports resolve under `/blog/`); the site needs

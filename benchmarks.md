@@ -1,6 +1,6 @@
 # spark-html vs. js-framework-benchmark (krausest)
 
-Date: 2026-12-13 (1.9.0, 1.9.1 — CI gate and an A/B, no definitive) / 2026-07-11 (1.7.0, 1.6.0) / 2026-07-10 (1.5.0, 1.4.0) / 2026-07-09 (1.2.0) / 2026-07-08 (1.1.0).
+Date: 2026-12-13 (1.9.1 definitive; 1.9.0 / 1.9.1 CI gate and first-paint A/B) / 2026-07-11 (1.7.0, 1.6.0) / 2026-07-10 (1.5.0, 1.4.0) / 2026-07-09 (1.2.0) / 2026-07-08 (1.1.0).
 Local paired runs; the upstream submission is PR #2048 (open) — see caveats
 at the bottom before citing these numbers anywhere external.
 
@@ -17,6 +17,57 @@ at the bottom before citing these numbers anywhere external.
 > 1.4.0 block) plus the CI-band tripwire (≤2.30). CPU geomean is
 > unaffected by all of this: it transfers cleanly across environments
 > (CI: 1.507–1.515 vs 1.496; nightly gate holds it at ≤1.65×).
+
+> **CURRENT — spark-html 1.9.1 definitive (2026-12-13; no speed program).**
+> 1.9.0 and 1.9.1 are correctness releases and nothing in them aimed at
+> speed. The owner ran a definitive after the release so that the published
+> tables describe the shipped version: paired vanilla+spark in one session,
+> **count=25, windowed**, zero harness errors ("successful run"). **A
+> different system from every block below**: Omarchy (Arch, Hyprland on
+> Wayland) with the distro's Chromium, where the earlier blocks ran snap
+> Chromium on another setup. The vanilla control therefore cannot be compared
+> across (create10k 905.2 here vs 1127.6 at 1.8.0) — ratios only. Browser
+> version not recorded at run time.
+>
+> | Test | vanilla (ms) | spark (ms) | ratio |
+> |---|---:|---:|---:|
+> | create 1,000 | 80.4 | 103.0 | 1.28× |
+> | replace 1,000 | 87.4 | 108.4 | 1.24× |
+> | update 10th (×16) | 41.6 | 49.5 | 1.19× |
+> | select row | 13.2 | 12.5 | **0.95×** |
+> | swap rows | 49.6 | 63.7 | 1.28× |
+> | remove one | 47.5 | 51.3 | 1.08× |
+> | create 10,000 | 905.2 | 1070.6 | 1.18× |
+> | append 1,000 | 93.9 | 117.7 | 1.25× |
+> | clear | 29.1 | 32.4 | 1.11× |
+> | **CPU geomean (01–09)** | | | **1.170×** |
+> | ready memory | 0.6 | 1.0 | 1.80× |
+> | run memory | 1.9 | 2.7 | 1.47× |
+> | run+clear memory | 0.7 | 1.4 | 2.18× |
+> | size uncompressed / compressed (KB) | 11.3 / 2.5 | 52.2 / 18.0 | 4.62× / 7.20× |
+> | first paint | 102.7 | 212.0 | 2.06× (single sample — NOT a claim; see below) |
+>
+> **CPU geomean 1.170× (1.185 at 1.8.0, on the previous system).** Not a
+> claimed gain: the system changed, and the CI gate reads 1.9 inside the band
+> 1.8.2 drew (block below). Per-op wobble as always (create 1.19 → 1.28,
+> remove 1.16 → 1.08); the geomean is the currency. One row moved for real,
+> **select row**: 0.95× here against 1.18 at 1.8.0, and on the CI gate 1.09 /
+> 1.14 / 1.13 for the three 1.9 runs against 1.18–1.37 (median 1.26) across
+> eleven 1.8.2 nightlies. The cause was not isolated.
+>
+> **First paint on this system reads about 2×.** Vanilla paints in ~100 ms
+> here, as on the CI runners; on the previous system it took ~300 ms and the
+> paired ratio spread 0.92–1.61×. The README's "first paint at parity" line
+> described that system and is retired with this block: README, docs and the
+> home page now leave first paint out of the table and say why. What holds on
+> every setup measured is release-over-release parity (the A/B in the block
+> below: 86.5 / 86.8 / 87.4 ms for 1.8.2 / 1.9.0 / 1.9.1).
+>
+> Honesty notes: run memory 1.47 vs 1.46 at 1.8.0 is the ±0.01 rounding band;
+> ready and run+clear read 1.80 / 2.18 vs 1.76 / 2.12 on values that print as
+> 0.6→1.0 and 0.7→1.4 MB. On the CI gate the three 1.9 runs (ready 1.76–1.80,
+> run+clear 2.17–2.18) sit inside the bands eleven 1.8.2 nightlies drew
+> (1.72–1.83 and 2.12–2.21). No memory-touching change shipped in 1.9.
 
 > **2026-12-13 — spark-html 1.9.0 and 1.9.1: re-checked, NOT a definitive.**
 > 1.9 is a correctness release with no performance work, and it shipped
@@ -55,12 +106,11 @@ at the bottom before citing these numbers anywhere external.
 > (The spark/vanilla ratio in that sandbox, about 1.43×, is its own regime
 > and is not a claim.)
 >
-> Still owed: a windowed definitive for 1.9 on the ledger machine
-> (`./bench/krausest/run.sh --count 25 --windowed`). Note for whoever reads a
-> red nightly: one first-paint sample above 2.30 is not a finding; two in a
-> row is.
+> The windowed definitive followed the same day (block above). Note for
+> whoever reads a red nightly: one first-paint sample above 2.30 is not a
+> finding; two in a row is.
 
-> **CURRENT — speed program 6/7 (spark-html 1.8.0, definitive fired by
+> **FINAL — speed program 6/7 (spark-html 1.8.0, definitive fired by
 > owner's override).** The sixth program (beat-1-20-speed.md, its ledger
 > at repo root) parked at receipts per its own pre-registration (standing
 > count=8 headless receipt 1.192 > the ≤1.17 fire bar); round 7 went

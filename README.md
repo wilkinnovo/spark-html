@@ -36,17 +36,15 @@ byte-for-byte — reactive, scoped, untouched.
 No compiler generates code from your template. No virtual DOM allocates and diffs
 a tree per frame. The file you write is what runs — 17.83 kB gzipped, zero dependencies.
 
-> ⚡ **1.19× hand-written vanilla JS — with no build step at all.**
-> **And mutating your state in place is now the fast path — the documented
+> ⚡ **1.17× hand-written vanilla JS — with no build step at all.**
+> **And mutating your state in place is the fast path — the documented
 > spark style rides the narrowest update lane in the runtime.**
-> On the krausest js-framework-benchmark, spark-html 1.8 lands a CPU geomean of
-> **1.185× the hand-written `vanillajs` reference** — past Vue, past Angular on
-> the published scale — update-every-10th-row dropped 1.36× → 1.12×, run memory
-> holds ~1.45× vanilla, and first paint sits at
-> parity (we retired our old "beats vanilla to first paint" headline once more
-> samples showed that metric's noise; the honesty audit trail is in
-> `benchmarks.md`). 1.9 changed correctness, not speed: on the nightly CI gate
-> 1.9.1 reads 1.21–1.24× where 1.8.2 read 1.19–1.25×. *(Paired local run;
+> On the krausest js-framework-benchmark, spark-html 1.9.1 lands a CPU geomean of
+> **1.170× the hand-written `vanillajs` reference** — past Vue, past Angular on
+> the published scale — and run memory holds ~1.47× vanilla. First paint makes
+> no headline: the harness takes one sample per run and it swings with the
+> display setup (2.06× in this run, 0.96× in the 1.8.0 run on another setup);
+> the honesty audit trail is in `benchmarks.md`. *(Paired local run;
 > [method & full table](#performance).)*
 
 ## Built for humans
@@ -126,43 +124,48 @@ just files at a URL, so you can even `import` one straight from a CDN. See
 ## Performance
 
 **Measured, not claimed.** On the [krausest js-framework-benchmark](https://github.com/krausest/js-framework-benchmark)
-(the industry-standard table), spark-html 1.8.0 lands a **CPU geomean of
-1.185× hand-written vanilla JS** — paired run against the `vanillajs`
-reference, 25 iterations, windowed Chrome, same machine, official
+(the industry-standard table), spark-html 1.9.1 lands a **CPU geomean of
+1.170× hand-written vanilla JS** — paired run against the `vanillajs`
+reference, 25 iterations, windowed Chromium, same machine, official
 webdriver-ts harness. In-place mutation (`rows[i].label += '!'`,
-`rows[1] = x`) now rides the same narrow dirty-key lane as reassignment
-— it's the idiomatic spark style AND the fast path; update-every-10th
-dropped 1.36× → 1.12×. On the published solidjs.com scale that is **past
-Vue (1.31) and past Angular (1.45), while being the only framework in
-that neighborhood with no build step at all** — run memory holds 1.45×
-vanilla, and the runtime now warms its own row pipeline right after
-first paint, so the first big interaction runs JIT-warm. First paint is
-at parity with vanilla (single-sample fp spreads ±20% per run; the A/B
-against the prior release read −9 ms by medians — details in
-`benchmarks.md`). Local run; the upstream submission (PR #2048) is MERGED —
-spark-html is listed in the official benchmark. Numbers below are
-medians from the 1.8.0 definitive (25 iterations, windowed):
+`rows[1] = x`) rides the same narrow dirty-key lane as reassignment
+— it's the idiomatic spark style AND the fast path. On the published
+solidjs.com scale that is **past Vue (1.31) and past Angular (1.45), while
+being the only framework in that neighborhood with no build step at all** —
+run memory holds 1.47× vanilla, and the runtime warms its own row pipeline
+right after first paint, so the first big interaction runs JIT-warm. Local
+run; the upstream submission (PR #2048) is MERGED — spark-html is listed in
+the official benchmark. Numbers below are medians from the 1.9.1 definitive
+(25 iterations, windowed):
 
 | Benchmark | vanilla (ms) | spark (ms) | ratio |
 |---|---:|---:|---:|
-| create 1,000 rows | 102.1 | 121.5 | 1.19× |
-| replace 1,000 rows | 110.9 | 131.9 | 1.19× |
-| update every 10th (×16) | 51.0 | 57.3 | 1.12× |
-| select row | 11.6 | 13.7 | 1.18× |
-| swap rows | 60.0 | 75.5 | 1.26× |
-| remove one | 53.7 | 62.4 | 1.16× |
-| create 10,000 rows | 1127.6 | 1374.5 | 1.22× |
-| append 1,000 | 118.3 | 145.8 | 1.23× |
-| clear (×8) | 35.5 | 39.6 | 1.12× |
-| **CPU geomean** | | | **1.185×** |
+| create 1,000 rows | 80.4 | 103.0 | 1.28× |
+| replace 1,000 rows | 87.4 | 108.4 | 1.24× |
+| update every 10th (×16) | 41.6 | 49.5 | 1.19× |
+| select row | 13.2 | 12.5 | 0.95× |
+| swap rows | 49.6 | 63.7 | 1.28× |
+| remove one | 47.5 | 51.3 | 1.08× |
+| create 10,000 rows | 905.2 | 1070.6 | 1.18× |
+| append 1,000 | 93.9 | 117.7 | 1.25× |
+| clear (×8) | 29.1 | 32.4 | 1.11× |
+| **CPU geomean** | | | **1.170×** |
 
-**1.9 re-check.** No performance work went into 1.9, and the table above is
-still the 1.8.0 run. On the nightly CI gate (same harness, 8 iterations, a
-GitHub runner), 1.8.2 read a CPU geomean of 1.19–1.25× across its last eleven
-nights; 1.9.0 read 1.19×, and 1.9.1 read 1.21× and 1.24×. First paint, A/B'd in
-one headless session with the builds alternated over 60 rounds, is level
-across the three (86.5, 86.8 and 87.4 ms). No change; the raw tables are in
-`benchmarks.md`.
+**First paint is left out of that table on purpose.** The harness takes a
+single sample per run, and the result moves with the display setup more than
+with the framework: 212 ms against vanilla's 103 ms in this run (2.06×), 311
+against 325 ms (0.96×) in the 1.8.0 run on a different setup, 1.5–2.4× on the
+CI runner. What holds wherever we measured is release over release: a headless
+A/B of 1.8.2, 1.9.0 and 1.9.1 over 60 alternating rounds read 86.5, 86.8 and
+87.4 ms.
+
+**Against the 1.8.0 table.** No performance work went into 1.9. The geomean
+read 1.185× then and reads 1.170× now, on a different setup, so the gap is not
+a claimed gain; the nightly CI gate puts 1.9.1 (1.21×, 1.24×) inside the band
+1.8.2 drew over eleven nights (1.19–1.25×). Single rows wobble between runs
+(create 1,000 rows read 1.19× then and 1.28× now); the geomean is the
+currency. One row did move: select row, 1.18–1.37× on that gate for 1.8.2 and
+1.09–1.14× for 1.9. Raw tables and earlier runs are in `benchmarks.md`.
 
 How it stays fast:
 

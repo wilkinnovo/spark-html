@@ -283,50 +283,17 @@ on a reused dev port. Zero config; exits non-zero when something needs a look.
 
 ## Performance
 
-**Measured, not claimed.** On the [krausest js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), spark-html 1.8.0 lands a **CPU geomean of 1.185× hand-written vanilla JS** (paired run vs the `vanillajs` reference, 25 iterations, windowed Chrome, official webdriver-ts harness; the upstream submission — PR #2048 — is MERGED, so spark-html is listed in the official benchmark). On the published solidjs.com scale that is **past Vue (1.31) and past Angular (1.45)** — with no build step at all — run memory holds ~1.45× vanilla, and in-place mutation (`rows[i].label += '!'`, `rows[1] = x`) rides the same narrow dirty-key lane as reassignment: the idiomatic spark style is also the fast path (update-every-10th 1.36× → 1.12×). First paint sits at parity with vanilla (the metric is single-sample noisy; the A/B against the prior release read −9 ms by medians — see the repo's `benchmarks.md`):
+**Measured, not claimed.** On the [krausest js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), spark-html 1.9.1 lands a **CPU geomean of 1.170× hand-written vanilla JS** (paired run vs the `vanillajs` reference, 25 iterations, windowed Chromium, official webdriver-ts harness; the upstream submission — PR #2048 — is MERGED, so spark-html is listed in the official benchmark). On the published solidjs.com scale that is **past Vue (1.31) and past Angular (1.45)** — with no build step at all — run memory holds ~1.47× vanilla, and in-place mutation (`rows[i].label += '!'`, `rows[1] = x`) rides the same narrow dirty-key lane as reassignment: the idiomatic spark style is also the fast path. First paint is left out on purpose: the harness takes one sample per run and it swings with the display setup (2.06× in this run, 0.96× in the 1.8.0 run on another setup; release over release it is level — see the repo's `benchmarks.md`):
 
 | Benchmark          | ratio vs vanilla |     | Benchmark          | ratio vs vanilla |
 | ------------------ | ---------------: | --- | ------------------ | ---------------: |
-| create 1,000 rows  |            1.19× |     | remove one         |            1.16× |
-| replace 1,000 rows |            1.19× |     | create 10,000 rows |            1.22× |
-| update every 10th  |            1.12× |     | append 1,000       |            1.23× |
-| select row         |            1.18× |     | clear              |            1.12× |
-| swap rows          |            1.26× |     | **CPU geomean**    |       **1.185×** |
+| create 1,000 rows  |            1.28× |     | remove one         |            1.08× |
+| replace 1,000 rows |            1.24× |     | create 10,000 rows |            1.18× |
+| update every 10th  |            1.19× |     | append 1,000       |            1.25× |
+| select row         |            0.95× |     | clear              |            1.11× |
+| swap rows          |            1.28× |     | **CPU geomean**    |       **1.170×** |
 
-1.9 re-check: no performance work went into 1.9, and the table is still the 1.8.0 windowed run. On the nightly CI gate (same harness, 8 iterations, a GitHub runner) 1.9.1 reads 1.21–1.24× where 1.8.2 read 1.19–1.25× — no change.
-
-- **Components ship as authored HTML** — no compiler generates code from your template, so there is nothing to parse or evaluate at startup. The file you write is the component that runs.
-- **Text-level extraction of `<script>`/`<style>`** — browsers strip `<script>` tags injected via `innerHTML` (the only way most client-only frameworks can parse a fetched HTML fragment). Spark extracts script and style from the raw text with a tokenizer before the markup ever touches the DOM — sidestepping the entire class of bugs that every other runtime-only framework has to work around.
-- **No virtual DOM** — patches mutate the DOM directly. No intermediate tree to allocate, diff, or discard per frame.
-- **O(changed) dependency tracking** — each binding records which scope keys it reads. A write re-evaluates only the bindings and `$:` statements that actually changed — not a full component walk.
-
-  ```html
-  <p>{a} + {b} = {a + b}</p>
-  <p>{c}</p>
-  <script>
-    let a = 1, b = 2, c = 3;
-  </script>
-  ```
-
-  Updating `a` re-evaluates `{a}` and `{a + b}`. The `{c}` binding is skipped — it didn't read `a`.
-
-- **Row-level loop granularity** — mutating one item in a list re-walks only that row, not every row:
-
-  ```html
-  <template each="todo in todos" key="todo.id">
-    <p>{todo.text} — {todo.done ? '✓' : '○'}</p>
-  </template>
-  <script>
-    let todos = [{ id: 1, text: 'a', done: false }, /* …999 more… */];
-    function toggle() { todos[3].done = true; }
-  </script>
-  ```
-
-  `toggle()` re-walks only row index 3 — the other 999 rows are untouched. A structural change (push, splice, re-sort) still re-reconciles the list shape but skips rows whose identity (key) didn't move. Deep mutations not pinned to a row fall back to a full (still cheap) pass — never stale.
-
-- **Tracked `Map`/`Set` mutations** — `map.set(key, val)`, `set.add(item)`, and `delete`/`clear` trigger re-renders, just like array push and object property assignment. No special API or immutability discipline required.
-- **Keyed reconciliation with minimal moves** — the diff trims the unchanged prefix/suffix and runs a longest-increasing-subsequence pass on the rest (a swap is 2 DOM moves, not 997), rows are created 64 at a time from one native clone of a stamped recipe (template analysis runs once, never per row), and row events use document-level delegation — creating 1,000 rows allocates zero listeners and zero handler closures.
-- **Template-level dependency dispatch** — the template's observed dependency graph sends a changed key straight to the affected bindings in every row, with no per-row bookkeeping at all.
+No performance work went into 1.9: the 1.8.0 run read 1.185× on a different setup, and the nightly CI gate puts 1.9.1 inside the band 1.8.2 drew (1.19–1.25×).
 
 ## Limits
 
