@@ -689,6 +689,46 @@ export function analyze(text, { ssrPage = false, routeParams = [] } = {}) {
     }
     if (sug) pushTypo(at, attr, sug);
   }
+  // ── Static checks for mistakes the runtime can only report once the page
+  // runs (1.9). Each message names the fix.
+  // `each` on a non-<template> element is not supported (it renders garbage).
+  for (const m of tpl.matchAll(/<(?!template\b)([a-zA-Z][\w-]*)\b[^>]*?\s(each)\s*=/gi)) {
+    const at = m.index + m[0].lastIndexOf('each');
+    diagnostics.push({
+      start: at, end: at + 4, severity: 2, code: 'each-on-element',
+      message: `'each' belongs on a <template> — <${m[1]} each="…"> is not supported. Wrap the repeated markup: <template each="…"><${m[1]}>…</${m[1]}></template>.`,
+    });
+  }
+  // `name` on an import placeholder is the component's identity attribute.
+  for (const m of tpl.matchAll(/<[a-zA-Z][\w-]*\b[^>]*>/g)) {
+    if (!/\simport\s*=/.test(m[0])) continue;
+    const nm = /\s(name)\s*=/.exec(m[0]);
+    if (!nm) continue;
+    const at = m.index + nm.index + 1;
+    diagnostics.push({
+      start: at, end: at + 4, severity: 2, code: 'reserved-name-prop',
+      message: `'name' is reserved on an import placeholder — it is the component's identity attribute, not a prop, so the child never receives it. Rename the prop.`,
+    });
+  }
+  // A top-level let/const computed from a prop sees the prop's DEFAULT: props
+  // arrive after the script has run once.
+  if (script) {
+    const code = text.slice(script.start, script.end);
+    const exp = [...code.matchAll(/^([ \t]*)export\s+let\s+([a-zA-Z_$][\w$]*)/gm)];
+    const props = exp.map((m) => m[2]);
+    const indent = exp.length ? exp[0][1] : null;
+    for (const m of indent === null ? [] : code.matchAll(/^([ \t]*)(?:let|const)\s+([a-zA-Z_$][\w$]*)\s*=\s*([^\n]+)/gm)) {
+      if (m[1] !== indent) continue; // top-level lines share the export's indentation
+      const rhs = m[3].replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""');
+      const used = props.find((p) => p !== m[2] && new RegExp(`(^|[^.\\w$])${p.replace(/\$/g, '\\$')}(?![\\w$])`).test(rhs));
+      if (!used) continue;
+      const at = script.start + m.index + m[0].indexOf(m[2]);
+      diagnostics.push({
+        start: at, end: at + m[2].length, severity: 3, code: 'prop-read-at-script-time',
+        message: `'${m[2]}' is computed once, from the DEFAULT of prop '${used}' — props arrive after the script has run. To follow the prop, write a reactive statement: $: ${m[2]} = … (If a one-time snapshot of the default is what you want, ignore this.)`,
+      });
+    }
+  }
   for (const tm of tpl.matchAll(/<template\s([^>]*)>/gi)) {
     const attrsAt = tm.index + tm[0].indexOf(tm[1]);
     // blank out quoted values so words inside them never look like attrs

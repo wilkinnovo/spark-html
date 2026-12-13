@@ -1,14 +1,14 @@
 <div class="card profile">
   <div class="avatar">{name.split(' ').map(w => w[0]).join('')}</div>
   <div>
-    <h3>{name}</h3>
+    <h3>{person}</h3>
     <p class="role">{role}{admin ? ' · admin' : ''}</p>
     <p class="age" :hidden="!age">Age: {age}</p>
   </div>
 </div>
 
 <script>
-  export let name = 'Anonymous';
+  export let person = 'Anonymous';
   export let role = 'Guest';
   export let age = 0;
   export let admin = false;

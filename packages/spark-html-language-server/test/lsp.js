@@ -563,5 +563,35 @@ await test('directive typos: near-misses flagged with the suggestion; legal cust
   for (const d of typos) assert.ok(d.start >= 0 && d.end > d.start);
 });
 
+await test('1.9 static checks: each on an element, name= on a placeholder, a let computed from a prop', () => {
+  const a = analyze(`<ul>
+  <li each="t in items">{t}</li>
+  <template each="t in items"><li>{t} {total}</li></template>
+</ul>
+<div import="components/profile" name="Ada" age="36"></div>
+<div import="components/card" title="fine"></div>
+<p>{count} {label} {doubled}</p>
+<script>
+  export let items = [];
+  export let label = 'x';
+  let total = items.length;
+  let count = 0;
+  const shown = 'items: ' + label;
+  let text = 'items';
+  $: doubled = items.length * 2;
+  function add() { const n = items.length; count += n; }
+</script>`);
+  const by = (code) => a.diagnostics.filter((d) => d.code === code);
+  assert.equal(by('each-on-element').length, 1, 'only the <li each> — <template each> is fine');
+  assert.match(by('each-on-element')[0].message, /belongs on a <template>/);
+  assert.equal(by('reserved-name-prop').length, 1, 'only the placeholder that passes name=');
+  assert.match(by('reserved-name-prop')[0].message, /Rename the prop/);
+  const late = by('prop-read-at-script-time').map((d) => d.message).join('\n');
+  assert.equal(by('prop-read-at-script-time').length, 2, late);
+  assert.match(late, /'total' is computed once, from the DEFAULT of prop 'items'/);
+  assert.match(late, /'shown' is computed once, from the DEFAULT of prop 'label'/);
+  assert.ok(!/'text'|'count'|'n'/.test(late), 'a string mentioning a prop, a plain let and a nested const are not flagged');
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
