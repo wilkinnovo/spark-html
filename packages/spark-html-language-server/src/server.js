@@ -373,7 +373,7 @@ export class SparkLanguageServer {
       if (SCRIPT_BUILTINS[word]) return md(`**\`${word}\`** — ${SCRIPT_BUILTINS[word]}`);
     } else {
       const d = directiveDoc(word.replace(/=.*$/, ''));
-      if (d) return md(`**\`${d.label}\`** · ${d.detail}\n\n${d.doc}\n\n---\n\n[spark-html docs ↗](https://wilkinnovo.github.io/spark-html)`);
+      if (d) return md(`**\`${d.label}\`** · ${d.detail}\n\n${d.doc}\n\n---\n\n[spark-html docs ↗](https://spark-html.dev)`);
     }
 
     const bare = word.match(/[A-Za-z_$][\w$]*/)?.[0];

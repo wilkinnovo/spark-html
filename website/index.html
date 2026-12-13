@@ -70,29 +70,30 @@
     <!-- This entire site is built with Spark: a left-rail shell + one
          <template route> per page, the router, and the theme helper. -->
     <div class="layout">
-      <div import="components/sidebar"></div>
+      <div import="/components/sidebar"></div>
       <div class="content">
         <main class="routes wrap">
-          <template route="/"><div import="components/home"></div></template>
-          <template route="/docs"><div import="components/docs-body"></div></template>
-          <template route="/ssr"><div import="components/ssr"></div></template>
-          <template route="/playground"><div import="components/playground"></div></template>
-          <template route="/tutorials"><div import="components/tutorials"></div></template>
-          <template route="/cookbook"><div import="components/cookbook"></div></template>
-          <template route="/showcase"><div import="components/showcase"></div></template>
-          <template route="/blog"><div import="components/blog"></div></template>
+          <template route="/"><div import="/components/home"></div></template>
+          <template route="/docs"><div import="/components/docs-body"></div></template>
+          <template route="/ssr"><div import="/components/ssr"></div></template>
+          <template route="/playground"><div import="/components/playground"></div></template>
+          <template route="/tutorials"><div import="/components/tutorials"></div></template>
+          <template route="/cookbook"><div import="/components/cookbook"></div></template>
+          <template route="/showcase"><div import="/components/showcase"></div></template>
+          <template route="/blog"><div import="/components/blog"></div></template>
           <!-- One explicit static route per post → each prerenders to its own
                crawlable HTML page (a :slug route can't be enumerated at build). -->
-          <template route="/blog/1-3-3-upload-orientation"><div import="components/blog/1-3-3-upload-orientation"></div></template>
-          <template route="/blog/dev-tls-0-1-0-local-https"><div import="components/blog/dev-tls-0-1-0-local-https"></div></template>
-          <template route="/blog/1-3-2-what-looks-like-a-bug"><div import="components/blog/1-3-2-what-looks-like-a-bug"></div></template>
-          <template route="/blog/1-3-1-spark-ssr-live-raw-writes"><div import="components/blog/1-3-1-spark-ssr-live-raw-writes"></div></template>
-          <template route="/blog/1-3-0-spark-ssr-api-only-mode"><div import="components/blog/1-3-0-spark-ssr-api-only-mode"></div></template>
-          <template route="/blog/1-8-1-bind-write-back-ordering"><div import="components/blog/1-8-1-bind-write-back-ordering"></div></template>
-          <template route="/blog/1-8-2-known-issues-sweep"><div import="components/blog/1-8-2-known-issues-sweep"></div></template>
-          <template route="/blog/1-9-0-what-you-write-is-what-renders"><div import="components/blog/1-9-0-what-you-write-is-what-renders"></div></template>
+          <template route="/blog/1-3-3-upload-orientation"><div import="/components/blog/1-3-3-upload-orientation"></div></template>
+          <template route="/blog/dev-tls-0-1-0-local-https"><div import="/components/blog/dev-tls-0-1-0-local-https"></div></template>
+          <template route="/blog/1-3-2-what-looks-like-a-bug"><div import="/components/blog/1-3-2-what-looks-like-a-bug"></div></template>
+          <template route="/blog/1-3-1-spark-ssr-live-raw-writes"><div import="/components/blog/1-3-1-spark-ssr-live-raw-writes"></div></template>
+          <template route="/blog/1-3-0-spark-ssr-api-only-mode"><div import="/components/blog/1-3-0-spark-ssr-api-only-mode"></div></template>
+          <template route="/blog/1-8-1-bind-write-back-ordering"><div import="/components/blog/1-8-1-bind-write-back-ordering"></div></template>
+          <template route="/blog/1-8-2-known-issues-sweep"><div import="/components/blog/1-8-2-known-issues-sweep"></div></template>
+          <template route="/blog/ssr-1-5-0-openapi-schemas-api-mode-fixes"><div import="/components/blog/ssr-1-5-0-openapi-schemas-api-mode-fixes"></div></template>
+          <template route="/blog/1-9-0-what-you-write-is-what-renders"><div import="/components/blog/1-9-0-what-you-write-is-what-renders"></div></template>
         </main>
-        <div import="components/footer"></div>
+        <div import="/components/footer"></div>
       </div>
     </div>
 

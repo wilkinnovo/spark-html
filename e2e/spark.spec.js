@@ -86,3 +86,18 @@ test('tutorials: live editor mounts, switches, and re-runs lessons', async ({ pa
   await page.fill('.editor', '<h1>E2E {name}</h1>\n<script>\n  let name = "live";\n</script>');
   await expect(page.locator('#tut-preview h1')).toContainText('E2E live');
 });
+
+// A deep route opened by its URL boots like any other page: the shell's
+// imports are absolute (/components/…), so they do not resolve under /blog/.
+test('a blog post opened by its URL hydrates and routes client-side', async ({ page }) => {
+  const missing = [];
+  page.on('response', (r) => { if (r.status() === 404) missing.push(new URL(r.url()).pathname); });
+  await page.goto('/blog/1-9-0-what-you-write-is-what-renders');
+  await expect(page.locator('h1')).toContainText('1.9.0');
+  await page.evaluate(() => { window.__sparkNoReload = true; });
+  await page.locator('a[href$="/blog"]').first().click();
+  await expect(page).toHaveURL(/\/blog$/);
+  await expect(page.locator('h1')).toHaveText(/Blog/);
+  expect(await page.evaluate(() => window.__sparkNoReload)).toBe(true);
+  expect(missing).toEqual([]);
+});

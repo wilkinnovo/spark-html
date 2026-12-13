@@ -1,0 +1,112 @@
+<!-- A blog post authored as real HTML (not a JS string): the prose lives in
+     the markup so it prerenders into the static page — crawlable, shareable,
+     no client render required. Add a post = one file like this + a static
+     route in index.html + a card in blog.html + a title in main.js head(). -->
+<section class="page">
+  <a class="back" href="{app.base}/blog">← All posts</a>
+
+  <header class="head">
+    <div class="row1">
+      <span class="tag tag-release">Release</span>
+      <time class="date" datetime="2026-12-13">2026-12-13</time>
+    </div>
+    <h1 class="title">spark-ssr 1.5.0: OpenAPI schemas, and two API-mode fixes</h1>
+  </header>
+
+  <article class="body">
+    <p>spark-ssr 1.5.0 finishes two things that API-only mode promised, and
+    fixes two that the docs described but the code did not do.</p>
+
+    <h2 id="schemas">The OpenAPI document describes your tables</h2>
+    <p><code>/__spark/openapi.json</code> listed every route, but said nothing
+    about the data: it had no <code>components</code>, and an insert was
+    documented as <code>200</code> when the server answers <code>201</code>.
+    Now each table your templates declare becomes two schemas: the stored row
+    and what a write accepts.</p>
+    <pre spark-ignore><code>"components": { "schemas": {
+  "Todo":      { "type": "object", "required": ["id", "created_at"], "properties": {
+                   "id": { "type": "integer" }, "title": { "type": ["string", "null"] }, … } },
+  "TodoInput": { "type": "object", "properties": { "title": { "type": ["string", "null"] }, … } }
+} }</code></pre>
+    <p>The generated routes refer to them. A list returns <code>Todo[]</code>,
+    an insert takes <code>TodoInput</code> and answers <code>201</code>, and a
+    failed validation is <code>422</code>. The types are the ones spark-ssr
+    already inferred to create the table, so there is nothing to write.</p>
+
+    <h2 id="client">The typed client has types</h2>
+    <p><code>/__spark/client.ts</code> exports the same types, and each method
+    returns the <code>fetch</code> response with a typed <code>json()</code>:</p>
+    <pre spark-ignore><code>const api = createClient('https://api.myapp.com');
+const todos = await (await api.getApiTodos()).json();   // Todo[]
+await api.postApiTodos({ title: 'Write docs' });        // body is TodoInput</code></pre>
+    <p>Methods still return a <code>Response</code>, so code written against
+    the old client keeps working.</p>
+
+    <h2 id="fixes">Two fixes</h2>
+    <p><strong><code>--api</code> works.</strong> The guide listed
+    <code>spark-ssr start --api</code> as the way to turn on API-only mode for
+    one run. The CLI rejected it as an unknown option. It is accepted now, and
+    <code>--api --html</code> serves the pages too.</p>
+    <p><strong>An inline <code>rate=</code> works on its own.</strong>
+    <code>&lt;spark-ssr table="comments" rate="10/1m" /&gt;</code> was ignored
+    unless <code>spark.json</code> also set <code>rateLimit</code>. It now
+    limits the routes of its block with no config, and every other route stays
+    unlimited.</p>
+    <p>Both slipped through because nothing tested them. The rate limiter and
+    the CLI flags have tests now.</p>
+
+    <h2 id="upgrade">Upgrading</h2>
+    <p>No breaking changes. One thing to check: if a template already has a
+    <code>rate=</code> attribute and <code>spark.json</code> has no
+    <code>rateLimit</code>, that limit starts applying.</p>
+    <pre spark-ignore><code>bun add spark-ssr@^1.5.0</code></pre>
+    <p><a href="https://www.npmjs.com/package/spark-ssr" target="_blank" rel="noopener">spark-ssr on npm</a> · <a href="{app.base}/ssr#openapi">OpenAPI in the guide</a></p>
+  </article>
+
+  <footer class="postfoot">
+    <a class="back2" href="{app.base}/blog">← All posts</a>
+  </footer>
+</section>
+
+<script>
+  // Baked into <head> at prerender (spark-prerender reads these off scope).
+  let pageTitle = 'Spark — spark-ssr 1.5.0: OpenAPI schemas and API-mode fixes';
+  let pageDescription = 'spark-ssr 1.5.0: the OpenAPI document and the typed client carry the schema inferred from your templates, the --api flag works, and an inline rate= needs no config.';
+  let ogTitle = 'spark-ssr 1.5.0: OpenAPI schemas, and two API-mode fixes';
+  let ogDescription = 'The OpenAPI document and typed client now describe your tables. --api works, and an inline rate= needs no config.';
+  const app = useStore('app');
+</script>
+
+<style>
+  .page { padding: 64px 0 90px; min-height: calc(100vh - 220px); max-width: 720px; }
+  .back, .back2 { font-size: 13px; color: var(--muted); }
+  .back:hover, .back2:hover { color: var(--spark-ink); }
+  .back { display: inline-block; margin-bottom: 28px; }
+  .head { margin-bottom: 30px; }
+  .row1 { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .tag {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    padding: 3px 9px; border-radius: 999px; color: #000; background: var(--spark);
+  }
+  .tag-fix { background: var(--spark); }
+  .tag-release { background: #7ce29b; }
+  .tag-news { background: #8fc6ff; }
+  .date { font-size: 12.5px; color: var(--muted-dim); }
+  .title { font-size: clamp(26px, 4.4vw, 38px); font-weight: 800; letter-spacing: -.03em; line-height: 1.25; }
+
+  /* article prose — matches the docs page's typographic system */
+  .body h2 { font-size: 20px; margin: 40px 0 14px; padding-top: 20px; border-top: 1px solid var(--border); letter-spacing: -.01em; font-weight: 700; scroll-margin-top: 24px; }
+  .body p { margin: 12px 0; font-size: 15px; color: var(--muted); line-height: 1.8; }
+  .body p strong { color: var(--text); font-weight: 600; }
+  .body a { color: var(--spark-ink); }
+  .body code { font-size: 13px; background: var(--surface-2); padding: 2px 6px; color: var(--spark-ink); }
+  .body pre { background: var(--surface); border: 1px solid var(--border); padding: 16px 18px; font-size: 13px; line-height: 1.7; color: var(--muted); overflow-x: auto; margin: 16px 0; white-space: pre; }
+  .body pre code { background: none; padding: 0; color: inherit; }
+
+  .postfoot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); }
+
+  @media (max-width: 720px) {
+    .page { padding: 36px 0 60px; }
+    .body pre { padding: 12px 14px; font-size: 12.5px; }
+  }
+</style>

@@ -261,24 +261,12 @@ false positive** in ssr 1.3.2 — see pitfalls.md "San-App port audit".)
   `test/repro-bugs.js` (`test_pin_hidden_bind_and_svg`). Docs rows marked
   "(unconfirmed)". Reopen ONLY with a minimized repro; don't burn hours
   re-attempting — the shapes tried are listed here.
-- **A loop variable passed as a prop into an imported component throws
-  "`X is not defined`" on CLIENT hydration** — only inside an `each` loop; the
-  same `each → import(component)` shape works fine on a non-loop row. Not
-  root-caused. Workaround: inline the child's markup inside the loop (stays in
-  the loop's own template scope) instead of `<div import>`. (San-App
-  `discover.html`/`notifs.html`/`san/[id].html` inlining comments; not yet a
-  numbered `bugs.md` entry.)
 - **`{expr}` in numeric SVG attributes logs browser parse errors** — raw
   templates pass through `innerHTML` before interpolation, and browsers
   validate SVG lengths at parse time, so `<svg width="{size}">` logs
   "Expected length" console errors (value still patches correctly after).
   Cosmetic. Docs row in #known-issues; fix pattern: literal SVG attrs +
   CSS sizing (see San-App components/wordmark.html). Found 2026-07-15.
-- **OpenAPI / typed-client generation doesn't reflect the inferred schema** —
-  `/__spark/openapi.json` `components` is `{}`, inserts documented `200` not
-  `201`, `client.ts` methods untyped. Experimental surface (V1-API-FREEZE
-  buckets it experimental → may change in a 1.x minor), deprioritized. root
-  `bugs.md` #6.
 - **A non-interactive page's `<script>` runs server-side as a plain
   `AsyncFunction` body — static `import` and the ambient `useStore` both
   break there, with no clear error.** `shouldHydrate(pd)` (page.js) decides
@@ -324,29 +312,6 @@ false positive** in ssr 1.3.2 — see pitfalls.md "San-App port audit".)
   already-interactive page and 500'd `/login`, `/signup`, and `/` (all
   handler/bind-free) until each got its own workaround. Not yet a numbered
   `bugs.md` entry.
-- **A hydrated `<form redirect="…" flash="…">` silently loses both — CONFIRMED
-  by direct test (real login submit via CDP), not the auto-synthesis guess an
-  earlier version of this bullet made.** `redirect=`/`flash=` on a form
-  posting to `/api/*` are compiled into hidden `<input type="hidden"
-  name="_redirect">`/`_flash` fields — but ONLY by the server-side SSR
-  renderer (`render.js`'s `compileList`, the `dropAttrs`/`extraKids` block
-  keyed on `tag === 'form' && (redirect|flash)`). The SEPARATE client
-  hydration compiler (`hydrate.js`'s `clientComponent`) has no matching
-  logic — it doesn't know these attributes mean anything, so the client
-  template it mounts has the raw (meaningless-to-a-browser) `redirect=`/
-  `flash=` attributes and no hidden fields. The initial SSR HTML is correct
-  either way (hidden fields present); the failure is specifically that
-  **mounting an interactive page's client component replaces that DOM with
-  the client-compiled version, dropping the fields** — verified end to end:
-  the same login form, same credentials, redirects to `/dashboard` (the
-  form's declared `redirect=`) when non-interactive, and to `/` (the
-  hard-coded no-`_redirect`-field fallback in server.js) once the page
-  gains a real handler and hydrates. There is no known workaround that
-  keeps hydration — a page using `redirect=`/`flash=` must stay
-  non-interactive (zero real `onclick`/`bind:`, and none inherited from its
-  layout chain either, per the bullet above) for the attributes to survive
-  past first paint. Not yet a numbered `bugs.md` entry.
-
 **This list IS the bug tracker now** (mirrored user-facing in the website docs'
 `#known-issues` table). The old repo-root `bugs.md` and `examples/San-App/bugs.md`
 were REMOVED (2026-07-14) after consolidating everything here — do not look for
@@ -361,27 +326,37 @@ before trusting it — the img-src bug carried a false "fixed" mark for two days
 - `references/architecture.md` — core runtime internals (expression pipeline,
   script rewriter, reactivity/capture, directives, components, CSS scoping)
   and spark-ssr internals (opcode renderer, server, hydration, schema).
-- `references/packages.md` — all 20 packages: role, version, dependency shape.
+- `references/packages.md` — all 22 packages: role, version, dependency shape.
 - `references/workflows.md` — test/e2e/size/bench/release/debugging workflows.
 - `references/pitfalls.md` — the full bug history with root causes; what each
   one taught; browser-testing setup on this machine.
 
-**ACTIVE PROGRAM (2026-07-12): `improve-spark-ssr.md`** (repo root) — spark-ssr
-as an **API-only backend** + ease-of-use. Owner-sanctioned override of the §5
-"no new spark-ssr feature domains" denial (Wilkin directed + iterated the whole
-design this session). Core decisions, all resolved: `api` mode = *declare the
-API in HTML, don't serve the HTML* (rendering opt-in via `html:true` / per-page
-`<spark-ssr render>`); activation via a **template attribute** (`<spark-ssr
-api>`), CLI flag, or `spark.json` — **no config file required**; declarative
-rate limits both inline (`rate="100/1m"`) and advanced in `spark.json` (per
-method/table/role, resolving least→most specific); a branded `GET /` hero
-(reuses the prerender/showcase `hero.html` style). **Spends ZERO spark-html
-core budget** — all server-side spark-ssr code (its own footprint may grow if
-earned). Purely additive to existing inference (§7, pinned by a golden test).
-Next step = §5 item 1 (declarative rate limits, independently shippable). The
-doc's STATUS line is the live ledger.
+**spark-ssr API-only program (`improve-spark-ssr.md`, 2026-07-12) — LANDED;
+the plan doc is no longer on disk, this paragraph is the record.** spark-ssr
+as an API-only backend, an owner-sanctioned override of the §5 "no new
+spark-ssr feature domains" denial. In the tree: `api` mode (a page answers
+with its data as JSON) by block attribute (`<spark-ssr api>`), CLI
+(`--api`, `--api --html`) or `spark.json`, per-page `<spark-ssr render>`, the
+branded `GET /` index, `GET /api/health`, declarative rate limits inline
+(`rate="100/1m"`, no config needed) and tiered in `spark.json`
+(`src/ratelimit.js`), and OpenAPI components + a typed client from the
+inferred schema (`src/screens.js`: `schemaComponents`, `tsType`). Spends zero
+core budget. Still open: a shared (multi-instance) limiter is a
+`middleware.html` job by design; authored `api/` endpoints have open shapes
+in OpenAPI.
 
-**spark-ssr CURRENT: 1.4.1** (2026-12-13, released with core 1.9.0): a string
+**spark-ssr CURRENT: 1.5.0** (2026-12-13): OpenAPI `components.schemas`
+(`<Name>` row + `<Name>Input` per table; auth `password` is input-only),
+inserts documented `201`, `client.ts` exports the types and returns
+`TypedResponse<T>` (still a `Response`); the CLI accepts `--api` / `--html`
+(it rejected them, though the guide documented `start --api`); an inline
+`rate=` creates the limiter on demand (it was ignored unless `spark.json` set
+`rateLimit`). Tests: ssr.js "rate limit:" ×3, "cli: --api", OpenAPI schema
+asserts. Website: shell imports are absolute (`/components/…`), so a blog post
+opened by its URL hydrates — do NOT add `<base href="/">` there, the docs'
+58 `href="#…"` links would then resolve to `/`. e2e pins it. Root `LICENSE`
+(+ one per package) added.
+Previously **1.4.1** (2026-12-13, released with core 1.9.0): a string
 prop that the client's coerce() would re-type is serialized JSON-quoted
 (`serializeProp`; spark-prerender 1.0.1 carries the same fix), top-level
 functions of a server-run page script reach the template (typeof-guarded), a
@@ -437,9 +412,6 @@ described the previous system). bench/krausest/run.sh now finds the
 distro's `chromium` when there is no snap and stops early when no browser
 exists. Lessons: pitfalls.md "1.9
 convergence"; release post: website blog `1-9-0-what-you-write-is-what-renders`.
-Open, website only, older than 1.9: a blog post hard-loaded by its URL does
-not hydrate (relative imports resolve under `/blog/`); the site needs
-`<base href="/">` or absolute import paths.
 Previously **1.8.2** (2026-07-15, three fixes):
 (1) BOOL_ATTRS presence-toggle for falsy non-booleans in runElementPlan
 (`disabled|checked|selected|readonly|required|multiple|hidden|open` — the

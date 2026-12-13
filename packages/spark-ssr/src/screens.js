@@ -214,9 +214,43 @@ code{color:#fdba74}em{color:#a8a29e}</style></head><body>
   const opId = (method, segs) =>
     method + segs.map((s) => s.startsWith(':') ? 'By' + cap(s.slice(1)) : cap(s.replace(/\W+/g, ''))).join('');
 
+  // A table's name as a schema name: todos → Todo, blog_posts → BlogPost.
+  const typeName = (table) => {
+    const t = table.split(/[_\W]+/).filter(Boolean).map(cap).join('');
+    return /ies$/.test(t) ? t.slice(0, -3) + 'y' : /[^s]s$/.test(t) ? t.slice(0, -1) : t;
+  };
+  const JSON_TYPE = { INTEGER: 'integer', REAL: 'number', TEXT: 'string' };
+  // The inferred schema as OpenAPI components: <Name> is a stored row (id,
+  // created_at and, on a per-user table, user_id included), <Name>Input is
+  // what a write accepts. The auth table's password is write-only.
+  function schemaComponents() {
+    const authTable = config.auth && config.auth.table;
+    const schemas = {};
+    for (const [table, spec] of Object.entries(app.schema || {})) {
+      if (!app.tables.has(table)) continue;
+      const row = { id: { type: 'integer' } };
+      const input = {};
+      if (spec.scoped) row.user_id = { type: 'integer' };
+      for (const [col, type] of Object.entries(spec.columns)) {
+        const prop = { type: [JSON_TYPE[type] || 'string', 'null'] };
+        input[col] = prop;
+        if (!(table === authTable && col === 'password')) row[col] = prop;
+      }
+      row.created_at = { type: 'string' };
+      const name = typeName(table);
+      schemas[name] = { type: 'object', properties: row, required: ['id', 'created_at'] };
+      schemas[name + 'Input'] = { type: 'object', properties: input };
+    }
+    schemas.ApiError = { type: 'object', properties: { error: { type: 'string' }, errors: { type: 'object', additionalProperties: { type: 'string' } } } };
+    return schemas;
+  }
+
   function openapiDoc(origin) {
     const paths = {};
     const seen = new Set();
+    const schemas = schemaComponents();
+    const ref = (name) => ({ $ref: '#/components/schemas/' + name });
+    const body = (schema, description = 'OK') => ({ description, content: { 'application/json': schema ? { schema } : {} } });
     for (const r of app.apiRoutes) {
       const path = '/' + r.segs.map((s) => s.startsWith(':') ? `{${s.slice(1)}}` : s).join('/');
       const method = r.method.toLowerCase();
@@ -226,12 +260,23 @@ code{color:#fdba74}em{color:#a8a29e}</style></head><body>
       const op = {
         operationId: opId(method, r.segs),
         tags: [r.segs[1] || 'api'],
-        responses: { 200: { description: 'OK', content: { 'application/json': {} } } },
+        responses: { 200: body() },
       };
       const params = r.segs.filter((s) => s.startsWith(':'))
         .map((s) => ({ name: s.slice(1), in: 'path', required: true, schema: { type: 'string' } }));
       if (params.length) op.parameters = params;
       if (method !== 'get') op.requestBody = { content: { 'application/json': { schema: { type: 'object' } } } };
+      // Auto-CRUD routes (/api/<table> and /api/<table>/{id}) carry the
+      // inferred row types; an authored endpoint stays an open object.
+      const name = r.segs[0] === 'api' && schemas[typeName(r.segs[1] || '')] && app.tables.has(r.segs[1]) ? typeName(r.segs[1]) : null;
+      const onRow = r.segs.length === 3 && r.segs[2] === ':id';
+      if (name && (r.segs.length === 2 || onRow)) {
+        const input = { content: { 'application/json': { schema: ref(name + 'Input') } } };
+        if (method === 'get') op.responses = { 200: body(onRow ? ref(name) : { type: 'array', items: ref(name) }) };
+        else if (method === 'post') { op.requestBody = input; op.responses = { 201: body(ref(name), 'Created'), 422: body(ref('ApiError'), 'Validation failed') }; }
+        else if (method === 'patch') { op.requestBody = input; op.responses = { 200: body(ref(name)), 404: body(ref('ApiError'), 'Not found'), 422: body(ref('ApiError'), 'Validation failed') }; }
+        else if (method === 'delete') { delete op.requestBody; op.responses = { 200: body({ type: 'object', properties: { ok: { type: 'boolean' } } }), 404: body(ref('ApiError'), 'Not found') }; }
+      }
       (paths[path] ||= {})[method] = op;
     }
     return {
@@ -239,8 +284,26 @@ code{color:#fdba74}em{color:#a8a29e}</style></head><body>
       info: { title: 'spark-ssr API', version: '1.0.0', description: 'Generated from the inferred backend — never authored.' },
       servers: [{ url: origin }],
       paths,
+      components: { schemas },
     };
   }
+
+  // A JSON schema from the document above as a TypeScript type.
+  const tsType = (schema) => {
+    if (!schema) return 'unknown';
+    if (schema.$ref) return schema.$ref.split('/').pop();
+    if (Array.isArray(schema.type)) return schema.type.map((t) => tsType({ ...schema, type: t })).join(' | ');
+    if (schema.type === 'array') return tsType(schema.items) + '[]';
+    if (schema.type === 'integer' || schema.type === 'number') return 'number';
+    if (schema.type === 'string' || schema.type === 'boolean' || schema.type === 'null') return schema.type;
+    if (schema.type === 'object' && schema.properties) {
+      const req = new Set(schema.required || []);
+      return '{ ' + Object.entries(schema.properties)
+        .map(([k, v]) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}${req.has(k) ? '' : '?'}: ${tsType(v)}`).join('; ') + ' }';
+    }
+    if (schema.additionalProperties) return `Record<string, ${tsType(schema.additionalProperties)}>`;
+    return 'unknown';
+  };
 
   function clientTs(origin) {
     const doc = openapiDoc(origin);
@@ -248,19 +311,27 @@ code{color:#fdba74}em{color:#a8a29e}</style></head><body>
     for (const [path, ops] of Object.entries(doc.paths)) {
       for (const [method, op] of Object.entries(ops)) {
         const args = (op.parameters || []).map((p) => `${p.name}: string | number`);
-        if (method !== 'get') args.push('body?: unknown');
+        const bodySchema = op.requestBody?.content['application/json'].schema;
+        if (op.requestBody) args.push(`body?: ${bodySchema?.$ref ? tsType(bodySchema) : 'unknown'}`);
         args.push('init?: RequestInit');
+        const ok = op.responses[200] || op.responses[201];
+        const result = tsType(ok?.content['application/json'].schema);
         const tmpl = '`' + path.replace(/\{(\w+)\}/g, '${$1}') + '`';
         const opts = method === 'get'
           ? '{ ...init }'
           : `{ method: '${method.toUpperCase()}', headers: { 'content-type': 'application/json', ...(init?.headers) }, `
-            + 'body: body === undefined ? undefined : JSON.stringify(body), ...init }';
+            + (op.requestBody ? 'body: body === undefined ? undefined : JSON.stringify(body), ' : '') + '...init }';
         methods.push(
-          `  ${op.operationId}(${args.join(', ')}): Promise<Response> {\n`
+          `  ${op.operationId}(${args.join(', ')}): Promise<${result === 'unknown' ? 'Response' : `TypedResponse<${result}>`}> {\n`
           + `    return fetch(baseUrl + ${tmpl}, ${opts});\n  },`);
       }
     }
+    const types = Object.entries(doc.components.schemas)
+      .map(([name, schema]) => `export type ${name} = ${tsType(schema)};`).join('\n');
     return `// spark-ssr typed client — generated from the inferred backend. Do not edit.\n`
+      + `${types}\n`
+      + `/** A fetch Response whose json() is typed with the route's row type. */\n`
+      + `export type TypedResponse<T> = Omit<Response, 'json'> & { json(): Promise<T> };\n`
       + `export function createClient(baseUrl = ${JSON.stringify(origin)}) {\n`
       + `  return {\n${methods.join('\n')}\n  };\n}\n`
       + `export type SparkClient = ReturnType<typeof createClient>;\n`;

@@ -13,6 +13,8 @@
  * Options:
  *   --port <n>      Port (default 3000, or PORT env).
  *   --root <dir>    Project root (default cwd).
+ *   --api           API-only for this run: pages answer with their data as JSON.
+ *   --html          With --api: serve the pages too (hybrid).
  *   --no-compile    build: skip the single-binary compile, copy only.
  *   --docker        build: also emit a Dockerfile next to the binary.
  *   --force         db push: drop columns the templates no longer name.
@@ -30,6 +32,8 @@ function parseArgs(argv) {
     if (a === '-h' || a === '--help') opts.help = true;
     else if (a === '--port') opts.port = Number(argv[++i]);
     else if (a === '--root') opts.root = argv[++i];
+    else if (a === '--api') opts.api = true;
+    else if (a === '--html') opts.html = true;
     else if (a === '--no-compile') opts.compile = false;
     else if (a === '--docker') opts.docker = true;
     else if (a === '--force') opts.force = true;
@@ -44,10 +48,13 @@ function parseArgs(argv) {
 const HELP = `spark-ssr — zero-config SSR for spark-html on Bun
 
 Usage:
-  bun spark-ssr [serve] [--port <n>] [--root <dir>]
+  bun spark-ssr [serve] [--port <n>] [--root <dir>] [--api] [--html]
   bun spark-ssr db [diff|push] [--force]
   bun spark-ssr build [--no-compile] [--docker]
-  bun spark-ssr start
+  bun spark-ssr start [--port <n>] [--api] [--html]
+
+  --api    API-only for this run: a page answers with its data as JSON.
+  --html   With --api, serve the pages too (hybrid).
 `;
 
 // The project files a deployment needs — pages, components, api, seeds,
@@ -167,6 +174,8 @@ if (opts.help) { process.stdout.write(HELP); process.exit(0); }
 
 const root = resolve(opts.root || process.cwd());
 const port = opts.port ?? (Number(process.env.PORT) || 3000);
+// --api / --html reach serve() only when given, so spark.json decides otherwise.
+const mode = { ...(opts.api && { api: true }), ...(opts.html && { html: true }) };
 
 if (opts.cmd === 'build') {
   await build(root, opts);
@@ -174,7 +183,7 @@ if (opts.cmd === 'build') {
   await dbCmd(root, opts);
 } else if (opts.cmd === 'start') {
   const dist = join(root, 'dist');
-  await serve({ root: existsSync(join(dist, '__server.js')) ? dist : root, port, watch: false });
+  await serve({ root: existsSync(join(dist, '__server.js')) ? dist : root, port, watch: false, ...mode });
 } else {
-  await serve({ root, port });
+  await serve({ root, port, ...mode });
 }
