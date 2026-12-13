@@ -101,3 +101,31 @@ test('a blog post opened by its URL hydrates and routes client-side', async ({ p
   expect(await page.evaluate(() => window.__sparkNoReload)).toBe(true);
   expect(missing).toEqual([]);
 });
+
+// The sidebar's rotated rail is a strip about 670px wide across the middle of
+// the page. It must not take clicks, or every button in that band is dead —
+// which is how a tutorials lesson "sometimes" did nothing.
+test('sidebar rail never swallows clicks on the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/tutorials');
+  await expect(page.locator('button.lesson')).toHaveCount(15);
+  const blocked = await page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('button.lesson, nav.rail a')) {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = el.getBoundingClientRect();
+      for (const [x, y] of [[r.left + 3, r.top + 3], [r.left + r.width / 2, r.top + r.height / 2], [r.right - 3, r.bottom - 3]]) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit !== el) out.push(`${el.textContent.trim()} → ${hit ? hit.tagName + '.' + hit.className : 'nothing'}`);
+      }
+    }
+    return out;
+  });
+  expect(blocked).toEqual([]);
+  // every lesson answers a click on its left edge, where the strip used to lie
+  for (const i of [4, 5, 6, 7]) {
+    const btn = page.locator('button.lesson').nth(i);
+    await btn.click({ position: { x: 4, y: 4 } });
+    await expect(page.locator('.lesson-title')).toHaveText((await btn.textContent()).trim());
+  }
+});

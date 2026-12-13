@@ -121,12 +121,20 @@
     38% { opacity: 1; text-shadow: 0 0 12px var(--logo-glow); } 100% { opacity: 1; text-shadow: 0 0 8px var(--logo-glow); }
   }
   @media (prefers-reduced-motion: reduce) { .flick-a .bolt, .flick-b .bolt { animation: none; } }
-  .rail { display: flex; align-items: center; }
+  /* The rail holds the un-rotated list, so its own box is a strip as wide as
+     the list is long (about 670px), lying across the middle of the page and
+     far past the 80px sidebar. It must not take clicks: left alone it
+     swallows any click in that band, e.g. on a tutorials lesson button. */
+  .rail { display: flex; align-items: center; pointer-events: none; }
   /* The rotated list is longer than the rail is tall on short viewports —
      it may overlap the logo/foot. Only the LINKS take pointer events, so the
      list's transparent span never swallows a click meant for the logo. */
   .nav { list-style: none; display: flex; gap: 44px; align-items: center; transform: rotate(90deg); pointer-events: none; }
   .nav a { pointer-events: auto; }
+  /* Seven links at a 44px gap need about 670px. On a shorter window the first
+     one slid under the logo and could not be clicked; close the gap there. */
+  @media (max-height: 860px) { .nav { gap: 26px; } }
+  @media (max-height: 700px) { .nav { gap: 14px; } }
   .nav li { margin: 0; }
   .nav a { color: var(--muted-nav); white-space: nowrap; }
   .nav a:hover { color: var(--text); }

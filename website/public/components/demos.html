@@ -16,7 +16,7 @@
   <div class="panel" :hidden="tab !== 'todos'">
     <div class="demo">
       <p class="demo-tag">● live · bind:value, each loops with index, $: derived, add & remove</p>
-      <div import="components/demo-todos"></div>
+      <div import="/components/demo-todos"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">components/demo-todos.html — exactly as it runs (style omitted)</span>
 &lt;input bind:value="draft" placeholder="Add a todo…" /&gt;
@@ -53,7 +53,7 @@
   <div class="panel" :hidden="tab !== 'reactive'">
     <div class="demo">
       <p class="demo-tag">● live · derived values update when their inputs change</p>
-      <div import="components/demo-reactive"></div>
+      <div import="/components/demo-reactive"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">components/demo-reactive.html — exactly as it runs (style omitted)</span>
 &lt;p class="readout"&gt;
@@ -73,7 +73,7 @@
   <div class="panel" :hidden="tab !== 'ifeach'">
     <div class="demo">
       <p class="demo-tag">● live · template if/else adds and removes real DOM</p>
-      <div import="components/demo-ifeach"></div>
+      <div import="/components/demo-ifeach"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">components/demo-ifeach.html — exactly as it runs (style omitted)</span>
 &lt;button class="add" onclick="{toggle}"&gt;{open ? 'Hide' : 'Show'} the list&lt;/button&gt;
@@ -102,7 +102,7 @@
   <div class="panel" :hidden="tab !== 'await'">
     <div class="demo">
       <p class="demo-tag">● live · template await, then and catch</p>
-      <div import="components/demo-await"></div>
+      <div import="/components/demo-await"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">components/demo-await.html — exactly as it runs (style omitted)</span>
 &lt;button class="add" onclick="{reload}"&gt;Fetch again&lt;/button&gt;
@@ -139,8 +139,8 @@
   <div class="panel" :hidden="tab !== 'stores'">
     <div class="demo stack">
       <p class="demo-tag">● live · two components sharing one named store</p>
-      <div import="components/demo-store" tag="A"></div>
-      <div import="components/demo-store" tag="B"></div>
+      <div import="/components/demo-store" tag="A"></div>
+      <div import="/components/demo-store" tag="B"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">main.js + components/demo-store.html — exactly as it runs (style omitted)</span>
 // main.js
@@ -160,7 +160,7 @@ store('playground', { sparks: 0 });
   <div class="panel" :hidden="tab !== 'lifecycle'">
     <div class="demo">
       <p class="demo-tag">● live · onMount with a cleanup hook</p>
-      <div import="components/demo-lifecycle"></div>
+      <div import="/components/demo-lifecycle"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">components/demo-lifecycle.html — exactly as it runs (style omitted)</span>
 &lt;p class="row"&gt;mounted at &lt;b&gt;{mountedAt}&lt;/b&gt;&lt;/p&gt;
@@ -180,7 +180,7 @@ store('playground', { sparks: 0 });
   <div class="panel" :hidden="tab !== 'timer'">
     <div class="demo">
       <p class="demo-tag">● live · async state via setInterval</p>
-      <div import="components/demo-timer"></div>
+      <div import="/components/demo-timer"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">components/demo-timer.html — exactly as it runs (style omitted)</span>
 &lt;h3 class="clock"&gt;{seconds}s&lt;/h3&gt;
@@ -201,9 +201,9 @@ store('playground', { sparks: 0 });
   <div class="panel" :hidden="tab !== 'props'">
     <div class="demo stack">
       <p class="demo-tag">● live · export let and attribute conversion</p>
-      <div import="components/badge" label="Passed as attribute" tone="violet"></div>
-      <div import="components/badge" label="Numbers coerce" count="42" tone="gold"></div>
-      <div import="components/badge"></div>
+      <div import="/components/badge" label="Passed as attribute" tone="violet"></div>
+      <div import="/components/badge" label="Numbers coerce" count="42" tone="gold"></div>
+      <div import="/components/badge"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">usage + components/badge.html — exactly as it runs (style omitted)</span>
 &lt;div import="components/badge" label="Passed as attribute" tone="violet"&gt;&lt;/div&gt;
@@ -241,7 +241,7 @@ store('playground', { sparks: 0 });
   <div class="panel" :hidden="pkg !== 'router'">
     <div class="demo">
       <p class="demo-tag">● live · spark-html-router: route.query updates from the URL and updates the URL</p>
-      <div import="components/demo-router"></div>
+      <div import="/components/demo-router"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">components/demo-router.html — exactly as it runs (style omitted)</span>
 &lt;p&gt;route.path = &lt;b&gt;{route.path}&lt;/b&gt;&lt;/p&gt;
@@ -262,7 +262,7 @@ store('playground', { sparks: 0 });
   <div class="panel" :hidden="pkg !== 'head'">
     <div class="demo">
       <p class="demo-tag">● live · spark-html-head: the head store sets this page's real title</p>
-      <div import="components/demo-head"></div>
+      <div import="/components/demo-head"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">components/demo-head.html — exactly as it runs (style omitted)</span>
 &lt;input bind:value="draft" placeholder="Spark — Playground" /&gt;
@@ -279,7 +279,7 @@ store('playground', { sparks: 0 });
   <div class="panel" :hidden="pkg !== 'theme'">
     <div class="demo">
       <p class="demo-tag">● live · spark-html-theme: the same store this site uses for its theme</p>
-      <div import="components/demo-theme"></div>
+      <div import="/components/demo-theme"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">main.js + components/demo-theme.html — exactly as it runs (style omitted)</span>
 // main.js — one line
@@ -302,7 +302,7 @@ theme();
   <div class="panel" :hidden="pkg !== 'motion'">
     <div class="demo">
       <p class="demo-tag">● live · spark-html-motion: enter/leave transitions on if/each blocks</p>
-      <div import="components/demo-motion"></div>
+      <div import="/components/demo-motion"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">main.js + components/demo-motion.html — exactly as it runs (style omitted)</span>
 // main.js — register once, before mount()
@@ -331,7 +331,7 @@ motion();
   <div class="panel" :hidden="pkg !== 'query'">
     <div class="demo">
       <p class="demo-tag">● live · spark-html-query: loading, fetching, error and data as store state</p>
-      <div import="components/demo-query"></div>
+      <div import="/components/demo-query"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">main.js + components/demo-query.html — exactly as it runs (style omitted)</span>
 // main.js — a self-fetching reactive store
@@ -358,7 +358,7 @@ query('pg-fact', flakyFactFetcher); // resolves in ~900ms, every 5th call reject
   <div class="panel" :hidden="pkg !== 'persist'">
     <div class="demo">
       <p class="demo-tag">● live · spark-html-persist: a store that is kept across reloads. Try reloading the page.</p>
-      <div import="components/demo-persist"></div>
+      <div import="/components/demo-persist"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">main.js + components/demo-persist.html — exactly as it runs (style omitted)</span>
 // main.js — a normal store(), but persistent
@@ -382,7 +382,7 @@ persist('pg-prefs', { opens: 0, note: '' });
   <div class="panel" :hidden="pkg !== 'prerender'">
     <div class="demo">
       <p class="demo-tag">● live · spark-prerender: files from this site's own build</p>
-      <div import="components/demo-prerender"></div>
+      <div import="/components/demo-prerender"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">spark.config.js — the whole SEO setup</span>
 import prerender from 'spark-prerender/bun';
@@ -401,7 +401,7 @@ export default {
   <div class="panel" :hidden="pkg !== 'image'">
     <div class="demo">
       <p class="demo-tag">◆ build-time · spark-html-image: what the build step does to your markup</p>
-      <div import="components/demo-image"></div>
+      <div import="/components/demo-image"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">spark.config.js — zero further config</span>
 import image from 'spark-html-image/bun';
@@ -419,7 +419,7 @@ export default {
   <div class="panel" :hidden="pkg !== 'devtools'">
     <div class="demo">
       <p class="demo-tag">● live · spark-html-devtools: open the inspector on this site</p>
-      <div import="components/demo-devtools"></div>
+      <div import="/components/demo-devtools"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">main.js — dev only, one line</span>
 import { devtools } from 'spark-html-devtools';
@@ -438,7 +438,7 @@ if (import.meta.env?.DEV) devtools();
   <div class="panel" :hidden="pkg !== 'offline'">
     <div class="demo">
       <p class="demo-tag">● live · spark-html-offline: the rule the worker uses to decide what to cache</p>
-      <div import="components/demo-offline"></div>
+      <div import="/components/demo-offline"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">main.js + spark.config.js — the whole setup</span>
 // main.js — zero config
@@ -458,7 +458,7 @@ pipeline: [offlineSw()]
   <div class="panel" :hidden="pkg !== 'sri'">
     <div class="demo">
       <p class="demo-tag">● live · spark-html-sri: change a "shipped" component and see it get blocked</p>
-      <div import="components/demo-sri"></div>
+      <div import="/components/demo-sri"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">main.js + spark.config.js — the whole setup</span>
 // main.js — before mount()/router()
@@ -478,7 +478,7 @@ pipeline: [prerender(), sriPlugin()]
   <div class="panel" :hidden="pkg !== 'manifest'">
     <div class="demo">
       <p class="demo-tag">● live · spark-html-manifest: the manifest the build step would write</p>
-      <div import="components/demo-manifest"></div>
+      <div import="/components/demo-manifest"></div>
     </div>
     <pre class="src" spark-ignore><span class="fname">spark.config.js — a full PWA from one config</span>
 import manifest from 'spark-html-manifest/bun';
