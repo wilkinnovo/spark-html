@@ -293,6 +293,8 @@ on a reused dev port. Zero config; exits non-zero when something needs a look.
 | select row         |            1.18× |     | clear              |            1.12× |
 | swap rows          |            1.26× |     | **CPU geomean**    |       **1.185×** |
 
+1.9 re-check: no performance work went into 1.9, and the table is still the 1.8.0 windowed run. On the nightly CI gate (same harness, 8 iterations, a GitHub runner) 1.9.1 reads 1.21–1.24× where 1.8.2 read 1.19–1.25× — no change.
+
 - **Components ship as authored HTML** — no compiler generates code from your template, so there is nothing to parse or evaluate at startup. The file you write is the component that runs.
 - **Text-level extraction of `<script>`/`<style>`** — browsers strip `<script>` tags injected via `innerHTML` (the only way most client-only frameworks can parse a fetched HTML fragment). Spark extracts script and style from the raw text with a tokenizer before the markup ever touches the DOM — sidestepping the entire class of bugs that every other runtime-only framework has to work around.
 - **No virtual DOM** — patches mutate the DOM directly. No intermediate tree to allocate, diff, or discard per frame.

@@ -45,7 +45,9 @@ a tree per frame. The file you write is what runs — 17.83 kB gzipped, zero dep
 > holds ~1.45× vanilla, and first paint sits at
 > parity (we retired our old "beats vanilla to first paint" headline once more
 > samples showed that metric's noise; the honesty audit trail is in
-> `benchmarks.md`). *(Paired local run; [method & full table](#performance).)*
+> `benchmarks.md`). 1.9 changed correctness, not speed: on the nightly CI gate
+> 1.9.1 reads 1.21–1.24× where 1.8.2 read 1.19–1.25×. *(Paired local run;
+> [method & full table](#performance).)*
 
 ## Built for humans
 
@@ -153,6 +155,14 @@ medians from the 1.8.0 definitive (25 iterations, windowed):
 | append 1,000 | 118.3 | 145.8 | 1.23× |
 | clear (×8) | 35.5 | 39.6 | 1.12× |
 | **CPU geomean** | | | **1.185×** |
+
+**1.9 re-check.** No performance work went into 1.9, and the table above is
+still the 1.8.0 run. On the nightly CI gate (same harness, 8 iterations, a
+GitHub runner), 1.8.2 read a CPU geomean of 1.19–1.25× across its last eleven
+nights; 1.9.0 read 1.19×, and 1.9.1 read 1.21× and 1.24×. First paint, A/B'd in
+one headless session with the builds alternated over 60 rounds, is level
+across the three (86.5, 86.8 and 87.4 ms). No change; the raw tables are in
+`benchmarks.md`.
 
 How it stays fast:
 

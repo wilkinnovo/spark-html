@@ -421,10 +421,14 @@ registry-verified (every published file identical to `a691d87`): spark-ssr
 (spark-html-bun 1.1.1 went out first, from `49f3077`). NO definitive windowed
 run was made for 1.9.0, so perf claims stay the 1.8.0 definitive. The PR
 check named `bench` is the spark-ssr floor gate, NOT client speed. The client
-gate (speed-gate.yml: CI runner, count=8, xvfb) was run by hand on 1.9.0
-after the release: CPU geomean 1.190× (the 1.8.2 nightly of 2026-12-05:
-1.198×), first-paint 1.550× (1.786×), GATE PASS — one sample each, so "no
-change" on CPU and nothing claimable on first paint. Lessons: pitfalls.md "1.9
+gate (speed-gate.yml: CI runner, count=8, xvfb) was run by hand after the
+releases: CPU geomean 1.190× on 1.9.0 and 1.212× / 1.236× on 1.9.1, inside
+the 1.191–1.251 band of the eleven 1.8.2 nightlies — no change. First paint
+read 1.55× (1.9.0), then 2.41× = GATE FAIL and 1.67× on 1.9.1; a headless
+A/B over 60 alternating rounds put 1.8.2 / 1.9.0 / 1.9.1 at 86.5 / 86.8 /
+87.4 ms, so the fail was the single-sample noise benchmarks.md documents
+(1.8.2 itself read 2.27× once). README, docs and the home page carry a
+labeled "1.9 re-check" line; their tables stay the 1.8.0 definitive. Lessons: pitfalls.md "1.9
 convergence"; release post: website blog `1-9-0-what-you-write-is-what-renders`.
 Open, website only, older than 1.9: a blog post hard-loaded by its URL does
 not hydrate (relative imports resolve under `/blog/`); the site needs

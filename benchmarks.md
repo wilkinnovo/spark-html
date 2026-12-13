@@ -1,6 +1,6 @@
 # spark-html vs. js-framework-benchmark (krausest)
 
-Date: 2026-07-11 (1.7.0, 1.6.0) / 2026-07-10 (1.5.0, 1.4.0) / 2026-07-09 (1.2.0) / 2026-07-08 (1.1.0).
+Date: 2026-12-13 (1.9.0, 1.9.1 — CI gate and an A/B, no definitive) / 2026-07-11 (1.7.0, 1.6.0) / 2026-07-10 (1.5.0, 1.4.0) / 2026-07-09 (1.2.0) / 2026-07-08 (1.1.0).
 Local paired runs; the upstream submission is PR #2048 (open) — see caveats
 at the bottom before citing these numbers anywhere external.
 
@@ -17,6 +17,48 @@ at the bottom before citing these numbers anywhere external.
 > 1.4.0 block) plus the CI-band tripwire (≤2.30). CPU geomean is
 > unaffected by all of this: it transfers cleanly across environments
 > (CI: 1.507–1.515 vs 1.496; nightly gate holds it at ≤1.65×).
+
+> **2026-12-13 — spark-html 1.9.0 and 1.9.1: re-checked, NOT a definitive.**
+> 1.9 is a correctness release with no performance work, and it shipped
+> without a windowed definitive: every published number (README, docs,
+> website) stays the 1.8.0 block below. What was measured instead:
+>
+> **CI gate** (speed-gate.yml — GitHub ubuntu runner, xvfb,
+> `--count 8 --windowed`), one row per run:
+>
+> | build | runs | CPU geomean | first paint (single sample per run) |
+> |---|---|---|---|
+> | 1.8.2 `8567797` | 11 nightlies, 11-24 → 12-05 | 1.191–1.251 (mean 1.219) | 1.61–2.27× (mean 1.90) |
+> | 1.9.0 `db83e7e` | 1, by hand | 1.190 | 1.55× |
+> | 1.9.1 `54b8e3e` | 2, by hand | 1.212, 1.236 | **2.41× — GATE FAIL**, then 1.67× |
+>
+> CPU: every 1.9 sample sits inside the band the unchanged 1.8.2 build drew
+> by itself. No change.
+>
+> First paint: the 2.41× run tripped the 2.30 tripwire (spark 235.7 ms vs
+> vanilla 97.7). It is the single-sample noise the environment note above
+> describes — 1.8.2 had already read 2.27× on 12-03 — and the re-run read
+> 1.67×. The prescribed check, an A/B against the prior release in a stable
+> regime, was run in a 2-core headless sandbox: the benchmark impl built
+> against the PUBLISHED 1.8.2, 1.9.0 and 1.9.1 runtimes (same bundler),
+> 60 rounds, order rotated every round, cold context per load:
+>
+> | page | first paint, mean (sd) | app ready, mean |
+> |---|---|---|
+> | vanillajs | 60.4 ms (8.8) | 28.4 ms |
+> | spark 1.8.2 | 86.5 ms (12.5) | 74.9 ms |
+> | spark 1.9.0 | 86.8 ms (14.4) | 74.9 ms |
+> | spark 1.9.1 | 87.4 ms (11.6) | 75.5 ms |
+>
+> Paired differences: 1.9.1 − 1.9.0 = +0.6 ms (95% CI −3.3 … +4.3);
+> 1.9.0 − 1.8.2 = +0.3 ms (−4.4 … +5.1). Level across the three releases.
+> (The spark/vanilla ratio in that sandbox, about 1.43×, is its own regime
+> and is not a claim.)
+>
+> Still owed: a windowed definitive for 1.9 on the ledger machine
+> (`./bench/krausest/run.sh --count 25 --windowed`). Note for whoever reads a
+> red nightly: one first-paint sample above 2.30 is not a finding; two in a
+> row is.
 
 > **CURRENT — speed program 6/7 (spark-html 1.8.0, definitive fired by
 > owner's override).** The sixth program (beat-1-20-speed.md, its ledger
