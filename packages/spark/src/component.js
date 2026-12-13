@@ -74,6 +74,11 @@ function makeScope(rawCode, componentEl, props = {}) {
 
   const raw = Object.create(null);
   for (const n of seedNames) raw[n] = undefined;
+  // Props are visible WHILE the script runs: a passed value is seeded here
+  // (covers `export let x;` and undeclared props), and the set trap swaps it
+  // in for the default the first time `export let x = …` assigns.
+  const init = {};
+  for (const k in props) if (propNames.has(k) || !seedNames.includes(k)) raw[k] = init[k] = props[k];
   // Each `$:` statement becomes an effect carrying its compiled function and
   // the keys it reads (stamped on `__sparkReadKeys` by withCapture, like a
   // DOM binding), so a dirty-mode flush re-runs only the statements whose
@@ -164,8 +169,12 @@ function makeScope(rawCode, componentEl, props = {}) {
         value = value[REACTIVE_RAW];
       }
       const prev = target[key];
+      if (!ready) { // initialization writes: no scheduling/tracking
+        if (key in init && propNames.has(key)) { value = init[key]; delete init[key]; }
+        target[key] = value;
+        return true;
+      }
       target[key] = value;
-      if (!ready) return true; // initialization writes: no scheduling/tracking
       if (inReactive) {
         // A `$:` write during a flush: extend the live gating set so nodes
         // reading this key re-evaluate in the same pass. Don't reschedule —
@@ -460,6 +469,12 @@ export function bootComponent(el) {
       const a = ownerOf(el);
       if (!a) pushProps(el);
       else if (a.__sparkScope && !a.__sparkScopePending) pushProps(el, a.__sparkScope);
+      // The owner's script is still importing: its state does not exist yet,
+      // so this child would run on defaults. Boot it when the owner is ready.
+      else if (a.__sparkScriptReady) {
+        el.__sparkBooted = 0;
+        return a.__sparkScriptReady.then(() => bootComponent(el));
+      }
     }
     if (scriptSrc) {
       el.__sparkScope = makeScope(scriptSrc, el, el.__sparkProps || {});

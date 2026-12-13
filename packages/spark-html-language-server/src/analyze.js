@@ -710,8 +710,8 @@ export function analyze(text, { ssrPage = false, routeParams = [] } = {}) {
       message: `'name' is reserved on an import placeholder — it is the component's identity attribute, not a prop, so the child never receives it. Rename the prop.`,
     });
   }
-  // A top-level let/const computed from a prop sees the prop's DEFAULT: props
-  // arrive after the script has run once.
+  // A top-level let/const computed from a prop is a snapshot of the prop's
+  // FIRST value: the script runs once, so it never follows a later change.
   if (script) {
     const code = text.slice(script.start, script.end);
     const exp = [...code.matchAll(/^([ \t]*)export\s+let\s+([a-zA-Z_$][\w$]*)/gm)];
@@ -725,7 +725,7 @@ export function analyze(text, { ssrPage = false, routeParams = [] } = {}) {
       const at = script.start + m.index + m[0].indexOf(m[2]);
       diagnostics.push({
         start: at, end: at + m[2].length, severity: 3, code: 'prop-read-at-script-time',
-        message: `'${m[2]}' is computed once, from the DEFAULT of prop '${used}' — props arrive after the script has run. To follow the prop, write a reactive statement: $: ${m[2]} = … (If a one-time snapshot of the default is what you want, ignore this.)`,
+        message: `'${m[2]}' is computed once, from the first value of prop '${used}' — it will not follow the prop when it changes. To follow it, write a reactive statement: $: ${m[2]} = … (If a one-time snapshot is what you want, ignore this.)`,
       });
     }
   }

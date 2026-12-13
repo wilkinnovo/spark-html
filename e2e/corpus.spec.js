@@ -70,7 +70,6 @@ const KNOWN_LIMITS = {
   'h5-same-basename-style-collision': 'two components with the same file basename share one style scope',
   'hf-reactive-reruns-on-unrelated-store-write': '$: statements re-run on any store write (coarse store updates)',
   'hi-store-delete-and-map-values': 'store `delete` and objects held inside a Map are not reactive',
-  'hn-pending-prop-literal-brace-string': 'a script sees prop defaults, not the passed values, while it runs',
 };
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };

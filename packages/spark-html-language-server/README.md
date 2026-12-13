@@ -26,8 +26,8 @@ A language server (LSP) for [Spark](https://github.com/wilkinnovo/spark-html)
   - `name=` on an import placeholder. It's reserved for the component's
     identity and is never a prop.
   - a top-level `let` or `const` computed from a prop (shown as information).
-    Props are applied after the script runs, so it sees the default. Use
-    `$:`.
+    The script runs once, so it holds the prop's first value and doesn't
+    follow later changes. Use `$:`.
 - Go to definition: from `<div import="components/card">` to `card.html`, and
   from any `{symbol}` to its `let`, `function`, `$:` or `export let`.
 - Autocomplete for:

@@ -588,8 +588,8 @@ await test('1.9 static checks: each on an element, name= on a placeholder, a let
   assert.match(by('reserved-name-prop')[0].message, /Rename the prop/);
   const late = by('prop-read-at-script-time').map((d) => d.message).join('\n');
   assert.equal(by('prop-read-at-script-time').length, 2, late);
-  assert.match(late, /'total' is computed once, from the DEFAULT of prop 'items'/);
-  assert.match(late, /'shown' is computed once, from the DEFAULT of prop 'label'/);
+  assert.match(late, /'total' is computed once, from the first value of prop 'items'/);
+  assert.match(late, /'shown' is computed once, from the first value of prop 'label'/);
   assert.ok(!/'text'|'count'|'n'/.test(late), 'a string mentioning a prop, a plain let and a nested const are not flagged');
 });
 
