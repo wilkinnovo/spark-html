@@ -253,20 +253,27 @@ export function buildProps(node, scope, host) {
 // (top-level placeholders), and from then on inside the authoring scope's own
 // walk (walkNode's component-boundary branch) under the usual capture gating
 // — so a row scope, a slot lender, or a wrapper element all just work.
+// With NO scope (bootComponent, for a placeholder nobody authored inside a
+// component: what spark-ssr / spark-prerender emit for a non-interactive page,
+// or a top-level <div import post='{"a":1}'>) there is nothing to evaluate in:
+// the attribute text IS the value, read by coerce() — JSON for objects and
+// arrays, the literal string otherwise — and it stays that (1.9.0 never
+// delivered these: server-rendered object props hydrated to nothing).
 export function pushProps(host, scope) {
   const pt = host.__sparkPT, props = host.__sparkProps;
   let deep = 0;
   for (let i = 0; i < pt.length; i += 2) {
     const name = pt[i], tpl = pt[i + 1];
     if (name === 'class' || name === 'id') {
-      const str = interpolate(tpl, scope);
+      const str = scope ? interpolate(tpl, scope) : tpl;
       if (host.getAttribute(name) !== str) host.setAttribute(name, str);
       continue;
     }
     // A whole single {expr} keeps its real type (array/object/function, '',
     // 0); a mixed interpolation is text and coerces like a literal attribute.
-    const segs = parseTemplate(tpl);
-    const v = segs.length === 1 && segs[0].fn ? runExpr(segs[0].fn, segs[0].code, scope) : coerce(interpolate(tpl, scope));
+    let v, segs;
+    if (scope && (segs = parseTemplate(tpl)).length === 1 && segs[0].fn) v = runExpr(segs[0].fn, segs[0].code, scope);
+    else v = coerce(scope ? interpolate(tpl, scope) : tpl);
     const obj = v && typeof v === 'object';
     if (obj) deep = 1;
     if (v !== props[name] || obj) {
@@ -275,6 +282,7 @@ export function pushProps(host, scope) {
     }
   }
   host.__sparkPS = 1;
+  if (!scope) host.__sparkPT = 0; // literal for good — no later walk re-reads it as a template
   // A non-key pass (deep mutation, store, row pass) re-ran this: an object
   // prop may have changed INSIDE, which only a full child pass can see.
   if (deep && !capture.dirtyMode) host.__sparkScheduleFull?.();
@@ -677,7 +685,14 @@ import {
 // ever CALLED at runtime post-load). Internal — not on the public API line;
 // the M4.1 freeze review buckets it as a sibling-only internal.
 export function patch(el, scope) {
-  walkNode(el, scope, true);
+  // A component whose dynamic props have not arrived yet (its owner's scope is
+  // still loading — every hydrated interactive page) renders provisionally.
+  // Say nothing about that pass: its inputs are missing by construction, and
+  // the real pass, once pushProps has run, reports whatever is truly wrong.
+  // (1.9.0 logged "x is not defined" for each prop of a script-less child.)
+  const quiet = el.__sparkPT && !el.__sparkPS;
+  if (quiet) warm.on++;
+  try { walkNode(el, scope, true); } finally { if (quiet) warm.on--; }
   // Optional observation seam (used by the test suite to assert batching).
   // No-op in normal use — nothing sets this hook in the browser.
   globalThis.__sparkTestOnPatch?.(el);

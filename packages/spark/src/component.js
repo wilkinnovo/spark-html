@@ -454,9 +454,12 @@ export function bootComponent(el) {
     // Dynamic props of a top-level placeholder: evaluate them NOW, in the
     // scope that authored it, so the script never sees an unevaluated prop.
     // (An owner still awaiting its own imports pushes on its first patch.)
+    // A placeholder NO component authored (server-rendered, or top-level in
+    // the page) has no such scope: its attribute text is the value.
     if (el.__sparkPT && !el.__sparkPS) {
       const a = ownerOf(el);
-      if (a && a.__sparkScope && !a.__sparkScopePending) pushProps(el, a.__sparkScope);
+      if (!a) pushProps(el);
+      else if (a.__sparkScope && !a.__sparkScopePending) pushProps(el, a.__sparkScope);
     }
     if (scriptSrc) {
       el.__sparkScope = makeScope(scriptSrc, el, el.__sparkProps || {});

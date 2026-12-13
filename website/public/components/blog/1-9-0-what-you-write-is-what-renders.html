@@ -24,6 +24,22 @@
     warning, and rebuilds the tests that could not see them. The 18&nbsp;KB
     ceiling did not move.</p>
 
+    <p><strong>Update — 1.9.1 (same day):</strong> 1.9.0 broke something its
+    new tests still could not see. The one rule for props treated every
+    attribute containing a brace as an expression. But a component placeholder
+    that no component wrote — which is what spark-ssr and spark-prerender send
+    for a page that does not hydrate — carries its props as attribute text,
+    JSON for objects and arrays, and a JSON object starts with a brace. Those
+    props were never delivered: the blog that <code>create-spark-html-app</code>
+    generates rendered its post cards on the server and emptied them in the
+    browser. 1.9.1 restores the contract — with no scope that wrote it, the
+    attribute text is the value — and stops reporting a child's first render
+    when its owner has not delivered props yet (hydrated interactive pages
+    logged <code>x is not defined</code> for a script-less child, though the
+    page was right). Both have permanent tests, and the template test now reads
+    the cards and signs in to the admin page; it used to check a heading. If you
+    installed 1.9.0, upgrade.</p>
+
     <h2 id="pattern">One bug that shows the pattern</h2>
 
     <pre spark-ignore><code>&lt;template each="g in groups"&gt;
@@ -198,7 +214,7 @@ dev overlay (on demand, not in the budget): 0.90 KB gzip · 1.72 KB min</code></
     attribute no longer overwrites a <code>let</code> that is not exported
     (declare it with <code>export let</code>).</p>
 
-    <pre spark-ignore><code>npm install spark-html@^1.9.0
+    <pre spark-ignore><code>npm install spark-html@^1.9.1
 bun add spark-ssr@^1.4.1 spark-prerender@^1.0.1</code></pre>
 
     <p>Details: <a href="https://www.npmjs.com/package/spark-html" target="_blank" rel="noopener">spark-html on npm</a> · <a href="https://www.npmjs.com/package/spark-ssr" target="_blank" rel="noopener">spark-ssr on npm</a> · <a href="https://github.com/wilkinnovo/spark-html/releases/tag/v1.9.0" target="_blank" rel="noopener">v1.9.0</a> · <a href="https://github.com/wilkinnovo/spark-html/pull/3" target="_blank" rel="noopener">the pull request</a>.</p>

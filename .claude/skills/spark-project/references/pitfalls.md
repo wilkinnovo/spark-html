@@ -453,6 +453,28 @@ The lessons that must not be relearned:
   the absolute path, and every registry install lives under `node_modules`.
   The test used a symlink and could not see it. Tests that install a package
   must install it as a REAL directory.
+- **1.9.0 shipped a regression, fixed the same day in 1.9.1: the ownerless
+  placeholder contract.** Props v2 made every `{…}` attribute dynamic. A
+  placeholder NO component authored — spark-ssr / spark-prerender output for a
+  page that does not hydrate, or a top-level `<div import post='{"a":1}'>` —
+  has no authoring scope: its attribute text IS the value (`coerce()`; JSON for
+  objects and arrays). `bootComponent` calls `pushProps(el)` with no scope and
+  clears `__sparkPT`. A hydrating host boots detached, so `ownerOf()` is null
+  there too — correct: its attributes are server-evaluated data, never
+  templates. The victim was the generated SSR blog (`template-ssr`:
+  `post="{post}"` rows → JSON attribute → cards emptied on hydration,
+  "post is not defined"). Corpus: `hz-ownerless-server-props`; unit:
+  repro-bugs.js.
+- **A child's render before its owner pushed props is provisional**: `patch()`
+  raises `warm.on` while `__sparkPT && !__sparkPS`, so that pass reports
+  nothing. 1.9.0 logged "x is not defined" for a script-less child on every
+  hydrated interactive page (the DOM was right). Corpus:
+  `hx-child-renders-before-owner-props`.
+- **A smoke test that checks a heading passes on an empty page.** The templates
+  e2e asserted only `<h1>`; it now reads the post cards, signs in to `/admin`
+  with the seed account, and fails on any `[spark] Error` line. Before a core
+  release, load every generated template in a browser, signed in and out, on
+  the previous tag and on the candidate, and compare the text.
 - **Documented limits left on purpose** (docs → Limits; asserted to still fail
   in `e2e/corpus.spec.js › KNOWN_LIMITS`): props arrive after the script runs,
   coarse `$:` re-runs on store writes, store `delete` / objects in a `Map`,

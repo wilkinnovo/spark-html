@@ -96,7 +96,7 @@
     },
     "packages/spark": {
       "name": "spark-html",
-      "version": "1.9.0",
+      "version": "1.9.1",
       "bin": {
         "spark-html": "./bin/cli.js",
       },
