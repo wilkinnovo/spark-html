@@ -26,8 +26,9 @@ at the bottom before citing these numbers anywhere external.
 > different system from every block below**: Omarchy (Arch, Hyprland on
 > Wayland) with the distro's Chromium, where the earlier blocks ran snap
 > Chromium on another setup. The vanilla control therefore cannot be compared
-> across (create10k 905.2 here vs 1127.6 at 1.8.0) — ratios only. Browser
-> version not recorded at run time.
+> across (create10k 905.2 here vs 1127.6 at 1.8.0) — ratios only. The run's
+> output did not show the browser; the owner confirmed windowed Chromium
+> afterwards. Its version was not recorded.
 >
 > | Test | vanilla (ms) | spark (ms) | ratio |
 > |---|---:|---:|---:|
