@@ -8,17 +8,27 @@
        listing prerenders into the page for crawlers. New post = add a card
        here + a component under components/blog/ + a route in index.html. -->
   <div class="list">
-    <a class="post" :href="app.base + '/blog/1-8-2-known-issues-sweep'">
+    <a class="post" href="{app.base}/blog/1-9-0-what-you-write-is-what-renders">
+      <div class="row1">
+        <span class="tag tag-release">Release</span>
+        <time class="date" datetime="2026-12-13">2026-12-13</time>
+      </div>
+      <h2 class="title">spark-html 1.9.0 — what you write is what renders</h2>
+      <p class="excerpt">No new feature, syntax or API. An audit reproduced 43 defects in 1.8.2 while every test was green — bugs that lived where features meet. 1.9 fixes 38, documents four as limits, and rebuilds the tests that could not see them. The 18 KB ceiling holds.</p>
+      <span class="read">Read post <span class="arr">→</span></span>
+    </a>
+
+    <a class="post" href="{app.base}/blog/1-8-2-known-issues-sweep">
       <div class="row1">
         <span class="tag tag-fix">Fix</span>
         <time class="date" datetime="2026-07-15">2026-07-15</time>
       </div>
       <h2 class="title">spark-html 1.8.2 + spark-ssr 1.3.4 — the known-issues sweep</h2>
-      <p class="excerpt">Three core bugs fixed — boolean attributes bound to a falsy non-boolean, the literal {expr} src fetch, loop-variable props into imported components — plus two spark-ssr fixes and an honest "could not reproduce" on two more.</p>
+      <p class="excerpt">Three core bugs fixed — boolean attributes bound to a falsy non-boolean, the literal <span spark-ignore>{expr}</span> src fetch, loop-variable props into imported components — plus two spark-ssr fixes and an honest "could not reproduce" on two more.</p>
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
-    <a class="post" :href="app.base + '/blog/1-3-3-upload-orientation'">
+    <a class="post" href="{app.base}/blog/1-3-3-upload-orientation">
       <div class="row1">
         <span class="tag tag-fix">Fix</span>
         <time class="date" datetime="2026-07-14">2026-07-14</time>
@@ -28,7 +38,7 @@
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
-    <a class="post" :href="app.base + '/blog/dev-tls-0-1-0-local-https'">
+    <a class="post" href="{app.base}/blog/dev-tls-0-1-0-local-https">
       <div class="row1">
         <span class="tag tag-release">Release</span>
         <time class="date" datetime="2026-07-14">2026-07-14</time>
@@ -38,7 +48,7 @@
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
-    <a class="post" :href="app.base + '/blog/1-3-2-what-looks-like-a-bug'">
+    <a class="post" href="{app.base}/blog/1-3-2-what-looks-like-a-bug">
       <div class="row1">
         <span class="tag tag-release">Release</span>
         <time class="date" datetime="2026-07-14">2026-07-14</time>
@@ -48,7 +58,7 @@
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
-    <a class="post" :href="app.base + '/blog/1-3-1-spark-ssr-live-raw-writes'">
+    <a class="post" href="{app.base}/blog/1-3-1-spark-ssr-live-raw-writes">
       <div class="row1">
         <span class="tag tag-fix">Fix</span>
         <time class="date" datetime="2026-07-13">2026-07-13</time>
@@ -58,7 +68,7 @@
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
-    <a class="post" :href="app.base + '/blog/1-3-0-spark-ssr-api-only-mode'">
+    <a class="post" href="{app.base}/blog/1-3-0-spark-ssr-api-only-mode">
       <div class="row1">
         <span class="tag tag-release">Release</span>
         <time class="date" datetime="2026-07-12">2026-07-12</time>
@@ -68,7 +78,7 @@
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
-    <a class="post" :href="app.base + '/blog/1-8-1-bind-write-back-ordering'">
+    <a class="post" href="{app.base}/blog/1-8-1-bind-write-back-ordering">
       <div class="row1">
         <span class="tag tag-fix">Fix</span>
         <time class="date" datetime="2026-07-12">2026-07-12</time>

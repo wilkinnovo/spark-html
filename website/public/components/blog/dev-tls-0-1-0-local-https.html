@@ -3,7 +3,7 @@
      no client render required. Add a post = one file like this + a static
      route in index.html + a card in blog.html + a title in main.js head(). -->
 <section class="page">
-  <a class="back" :href="app.base + '/blog'">← All posts</a>
+  <a class="back" href="{app.base}/blog">← All posts</a>
 
   <header class="head">
     <div class="row1">
@@ -107,7 +107,7 @@ bun spark-html-dev-tls -- bun spark-ssr     # skip auto-detect; wrap explicitly<
   </article>
 
   <footer class="postfoot">
-    <a class="back2" :href="app.base + '/blog'">← All posts</a>
+    <a class="back2" href="{app.base}/blog">← All posts</a>
   </footer>
 </section>
 

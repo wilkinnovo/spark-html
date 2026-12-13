@@ -2,7 +2,7 @@
 
 <div class="btns">
   <button class="add" onclick="{loadSitemap}">fetch sitemap.xml</button>
-  <a class="ghost" :href="app.base + '/robots.txt'" target="_blank" rel="noopener">robots.txt ↗</a>
+  <a class="ghost" href="{app.base}/robots.txt" target="_blank" rel="noopener">robots.txt ↗</a>
 </div>
 
 <textarea class="out" bind:value="sitemap" readonly rows="8" spellcheck="false" :hidden="!sitemap"></textarea>

@@ -57,6 +57,10 @@
       "destination": "/blog/1-8-2-known-issues-sweep.html"
     },
     {
+      "source": "/blog/1-9-0-what-you-write-is-what-renders",
+      "destination": "/blog/1-9-0-what-you-write-is-what-renders.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

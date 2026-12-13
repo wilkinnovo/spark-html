@@ -1,0 +1,256 @@
+<!-- A blog post authored as real HTML (not a JS string): the prose lives in
+     the markup so it prerenders into the static page — crawlable, shareable,
+     no client render required. Add a post = one file like this + a static
+     route in index.html + a card in blog.html + a title in main.js head(). -->
+<section class="page">
+  <a class="back" href="{app.base}/blog">← All posts</a>
+
+  <header class="head">
+    <div class="row1">
+      <span class="tag tag-release">Release</span>
+      <time class="date" datetime="2026-12-13">2026-12-13</time>
+    </div>
+    <h1 class="title">spark-html 1.9.0 — what you write is what renders</h1>
+  </header>
+
+  <article class="body">
+    <p>1.9 adds no feature, no syntax and no API. It is a correctness release.
+    We audited 1.8.2 in a real Chrome and reproduced <strong>43 defects while
+    all 1,163 test assertions were green</strong>. Each feature was correct on
+    its own; the bugs lived where features meet — a loop inside a loop, a
+    component inside a loop or a slot, an <code>await</code> block next to a
+    store. 1.9 fixes 38 of them, documents four as
+    <a href="{app.base}/docs#limits">limits</a>, turns the last one into a
+    warning, and rebuilds the tests that could not see them. The 18&nbsp;KB
+    ceiling did not move.</p>
+
+    <h2 id="pattern">One bug that shows the pattern</h2>
+
+    <pre spark-ignore><code>&lt;template each="g in groups"&gt;
+  &lt;ul&gt;
+    &lt;template each="t in g.todos"&gt;
+      &lt;li&gt;{g.name}/{t.title}&lt;/li&gt;
+    &lt;/template&gt;
+  &lt;/ul&gt;
+&lt;/template&gt;</code></pre>
+
+    <p>1.8.2 rendered <code>/a</code>, <code>/b</code>: an inner row could not
+    read the outer loop variable. The regression went out in 1.5.0 past a
+    fuzzer that reported 4,000 scenarios of 4,000, because that fuzzer
+    compared a patched render with a fresh one, and both were wrong in the
+    same way. 1.9 renders <code>G1/a</code>, <code>G1/b</code>, and the new
+    fuzzer checks every render against an independent reference.</p>
+
+    <h2 id="core">spark-html 1.9.0 — what changed</h2>
+
+    <p><strong>Loops.</strong> Nested <code>each</code> reads the outer loop
+    variable again, and a mutation of an inner row re-walks the rows above
+    it.</p>
+
+    <p><strong>Expressions.</strong> A name used only on a branch not yet
+    taken could resolve to a browser global — <code>window.name</code>,
+    <code>window.status</code>, an element with that id — instead of your
+    state. A variable declared inside a function body could shadow
+    <code>event</code> or a global. Neither happens now.</p>
+
+    <p><strong>Props and slots: one rule.</strong> Four mechanisms delivered
+    props and slot content. One rule replaces them: what you write on a
+    component's tag, and the content you put inside it, belongs to the scope
+    that wrote it and updates with that scope. So a prop mixed with text
+    (<code spark-ignore>title="Hi {user.name}"</code>) updates; a prop whose
+    expression branches follows the branch taken; components inside wrappers,
+    loop rows, slots and <code>if</code> blocks all receive their updates;
+    slot content updates, inside loop rows too; <code>props</code> is live and
+    exists in components without a script; <code>class</code> and
+    <code>id</code> on a component tag can be interpolated; a native
+    <code>name=</code> on an ancestor element is no longer taken for a
+    component boundary; and a private <code>let</code> stays private — an
+    attribute of the same name no longer overwrites it.</p>
+
+    <p><strong>Updates that went missing.</strong> Writes to a component whose
+    host is detached from the document are kept, not dropped. An
+    <code>await</code> block re-runs when a store it depends on changes, in a
+    reused loop row, on a <code>$:</code>-derived value, and when its key is
+    written in the same tick as a nested mutation. <code>$:</code> statements
+    converge whatever order you write them in.</p>
+
+    <p><strong>The script scanner.</strong> Regex literals are scanned, so a
+    regex containing a quote or a brace no longer derails what follows it.
+    Top-level functions stay function declarations: they hoist, and two
+    declarations in a row no longer fuse into one expression. Top-level
+    <code>await</code> works in a script with no <code>import</code>.
+    <code>$:</code> is read as a reactive statement only at the top level, so
+    an object key named <code>$</code> is left alone. And
+    <code>@starting-style</code> rules are scoped with the rest of a
+    component's CSS.</p>
+
+    <p><strong>Failures you can see.</strong> A template expression that
+    writes state used to freeze the tab; it now throws a
+    <code>render loop</code> error after 100 chained flushes.
+    <code>name=</code> on a component tag (it is the component's identity, not
+    a prop) and <code>@click</code>-style attributes warn and name the fix.
+    <code>store(name, initial)</code> now seeds a store that a component's
+    <code>useStore</code> had already created.</p>
+
+    <h2 id="at-click">The one we have to own</h2>
+    <p><code>@click</code> has never been Spark syntax — a handler is
+    <code spark-ignore>onclick={save}</code> — and until now nothing said so.
+    Our own editor tooling corrected the typo <code>@clcik</code> to
+    <code>@click</code>. Three cookbook recipes shipped dead handlers written
+    that way. And the test page that proves client, SSR and prerender render
+    the same thing wired its four buttons with it, so it compared three pages
+    that no handler had ever touched. In 1.9 the runtime warns, the language
+    server and devtools flag every <code>@event</code> with the real spelling,
+    the recipes are fixed, and that test now clicks.</p>
+
+    <h2 id="bytes">Where the bytes came from</h2>
+    <p>Fixes cost bytes, and the ceiling is frozen at 18&nbsp;KB for 1.x. The
+    opt-in dev error overlay paid: it moved out of the runtime into
+    <code>dist/overlay.js</code>, fetched on the first reported error when
+    <code>devOverlay</code> is on. That freed 698 bytes, and the fixes spent
+    most of them.</p>
+
+    <pre spark-ignore><code>spark-html runtime: 17.80 KB gzip · 49.37 KB min · budget 18 KB
+✅ within budget
+dev overlay (on demand, not in the budget): 0.90 KB gzip · 1.72 KB min</code></pre>
+
+    <p>The overlay resolves next to the runtime, with a fallback for CDNs that
+    rebuild the package, such as esm.sh. It opens for errors that throw — a
+    handler, a script, a <code>$:</code> statement:</p>
+
+    <pre spark-ignore><code>mount(document.body, { devOverlay: true });</code></pre>
+
+    <h2 id="tests">Tests that can see</h2>
+    <p>Green tests over 43 defects is the real finding, so the tests changed
+    as much as the runtime:</p>
+    <ul>
+      <li><strong>A structural fuzzer.</strong> Random component trees,
+      checked against an independent reference renderer: first render, patched
+      render, fresh mount, and hydration over prerendered markup. 500
+      scenarios in every test run, 10,000 nightly. 1.8.2 gets 1,128 of 2,000
+      wrong on it.</li>
+      <li><strong>A permanent corpus.</strong> Every audit case runs in real
+      Chrome on each pull request. The documented limits are asserted to
+      <em>still fail</em>, so a limit that quietly disappears is noticed.</li>
+      <li><strong>A stricter old fuzzer.</strong> Any <code>[spark]</code>
+      warning now fails the run. One of its templates had never rendered, and
+      two empty renders had been agreeing with each other.</li>
+      <li><strong>Recipes that must work.</strong> A cookbook recipe that
+      declares a button has to show the click changing the page.</li>
+      <li><strong>CI on every push.</strong> The unit suites, fuzzers and the
+      size gate used to run only inside the publish workflows. They run on
+      every push and pull request now, on a pinned Bun with a frozen
+      lockfile.</li>
+    </ul>
+
+    <h2 id="siblings">Server rendering and tools</h2>
+    <p><strong>spark-ssr 1.4.1 and spark-prerender 1.0.1.</strong> In both, an
+    expression prop holding a string that looks like something else —
+    <code>"02134"</code>, <code>"null"</code>, <code>"true"</code>,
+    <code>"[1]"</code> — reaches the component as the same string in every
+    mode; it used to hydrate as the number <code>2134</code>. In spark-ssr,
+    top-level functions in a server-run page script reach the template (they
+    rendered empty, HTTP 200, no warning), a page script that does not compile
+    on the server still returns a 500 but with a message that names the fix,
+    and a hydrated page keeps
+    <code spark-ignore>&lt;form redirect= flash=&gt;</code>.</p>
+
+    <p><strong>Language server 1.5.0 and devtools 1.2.0.</strong> Beyond
+    <code>@event</code>, the language server flags three mistakes while you
+    type that the runtime can only report once the page runs:
+    <code>each</code> on an element instead of a
+    <code>&lt;template&gt;</code>, <code>name=</code> passed as a prop, and a
+    <code>let</code> computed from a prop. Run over this repository, the
+    checks found two real mistakes, both fixed.</p>
+
+    <p><strong>spark-html-bun 1.1.1.</strong> <code>spark build</code> failed
+    for every project that installed from the registry and used a bare import
+    in a public <code>.html</code> file. Our test linked the package instead
+    of installing it, so it could not see that. Fixed, and the test installs
+    for real now.</p>
+
+    <h2 id="limits">Limits we left on purpose</h2>
+    <p>Four audit findings are documented instead of fixed. Each has a row in
+    the <a href="{app.base}/docs#limits">limits table</a> with the pattern
+    to use:</p>
+    <ul>
+      <li>Props arrive after the script runs. Top-level code that computes
+      from a prop sees the default; write it as a <code>$:</code>
+      statement.</li>
+      <li>Store updates are coarse: a write to a store a component uses
+      re-runs that component's <code>$:</code> statements, including ones that
+      do not read the store.</li>
+      <li><code>delete store.key</code> does not notify, and objects inside a
+      <code>Map</code> or <code>Set</code> are not reactive.</li>
+      <li>Two components with the same file basename are one component name
+      and share a style scope.</li>
+    </ul>
+    <p>The fifth was our own docs: the Props example passed
+    <code>name=</code> and rendered “Anonymous”. The example is fixed and the
+    runtime warns. One more rule is written down for the first time:
+    <code>each</code> goes on a <code>&lt;template&gt;</code>, not on the
+    repeated element.</p>
+
+    <h2 id="upgrade">Upgrading</h2>
+    <p>No API changed; the v1 freeze holds. Three things can show up in an
+    existing app: <code>@click</code>-style attributes now warn (they never
+    ran), <code>name=</code> passed as a prop warns (rename the prop), and an
+    attribute no longer overwrites a <code>let</code> that is not exported
+    (declare it with <code>export let</code>).</p>
+
+    <pre spark-ignore><code>npm install spark-html@^1.9.0
+bun add spark-ssr@^1.4.1 spark-prerender@^1.0.1</code></pre>
+
+    <p>Details: <a href="https://www.npmjs.com/package/spark-html" target="_blank" rel="noopener">spark-html on npm</a> · <a href="https://www.npmjs.com/package/spark-ssr" target="_blank" rel="noopener">spark-ssr on npm</a> · <a href="https://github.com/wilkinnovo/spark-html/releases/tag/v1.9.0" target="_blank" rel="noopener">v1.9.0</a> · <a href="https://github.com/wilkinnovo/spark-html/pull/3" target="_blank" rel="noopener">the pull request</a>.</p>
+  </article>
+
+  <footer class="postfoot">
+    <a class="back2" href="{app.base}/blog">← All posts</a>
+  </footer>
+</section>
+
+<script>
+  // Baked into <head> at prerender (spark-prerender reads these off scope).
+  let pageTitle = 'Spark — 1.9.0: what you write is what renders';
+  let pageDescription = 'A correctness release: 38 defects fixed where features meet (nested loops, props and slots, await, the script scanner), four documented as limits, and tests rebuilt to see them. No new syntax; the 18 KB ceiling holds.';
+  let ogTitle = 'spark-html 1.9.0 — what you write is what renders';
+  let ogDescription = 'No new feature, syntax or API. 43 defects reproduced in 1.8.2 while every test was green; 1.9 fixes 38, documents four as limits, and rebuilds the tests.';
+  const app = useStore('app');
+</script>
+
+<style>
+  .page { padding: 64px 0 90px; min-height: calc(100vh - 220px); max-width: 720px; }
+  .back, .back2 { font-size: 13px; color: var(--muted); }
+  .back:hover, .back2:hover { color: var(--spark-ink); }
+  .back { display: inline-block; margin-bottom: 28px; }
+  .head { margin-bottom: 30px; }
+  .row1 { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .tag {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    padding: 3px 9px; border-radius: 999px; color: #000; background: var(--spark);
+  }
+  .tag-fix { background: var(--spark); }
+  .tag-release { background: #7ce29b; }
+  .tag-news { background: #8fc6ff; }
+  .date { font-size: 12.5px; color: var(--muted-dim); }
+  .title { font-size: clamp(26px, 4.4vw, 38px); font-weight: 800; letter-spacing: -.03em; line-height: 1.25; }
+
+  /* article prose — matches the docs page's typographic system */
+  .body h2 { font-size: 20px; margin: 40px 0 14px; padding-top: 20px; border-top: 1px solid var(--border); letter-spacing: -.01em; font-weight: 700; scroll-margin-top: 24px; }
+  .body p { margin: 12px 0; font-size: 15px; color: var(--muted); line-height: 1.8; }
+  .body p strong { color: var(--text); font-weight: 600; }
+  .body a { color: var(--spark-ink); }
+  .body ul, .body ol { margin: 12px 0 12px 22px; color: var(--muted); font-size: 15px; line-height: 1.8; }
+  .body li { margin: 8px 0; }
+  .body li strong { color: var(--text); font-weight: 600; }
+  .body code { font-size: 13px; background: var(--surface-2); padding: 2px 6px; color: var(--spark-ink); }
+  .body pre { background: var(--surface); border: 1px solid var(--border); padding: 16px 18px; font-size: 13px; line-height: 1.7; color: var(--muted); overflow-x: auto; margin: 16px 0; white-space: pre; }
+  .body pre code { background: none; padding: 0; color: inherit; }
+
+  .postfoot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); }
+
+  @media (max-width: 720px) {
+    .page { padding: 36px 0 60px; }
+    .body pre { padding: 12px 14px; font-size: 12.5px; }
+  }
+</style>

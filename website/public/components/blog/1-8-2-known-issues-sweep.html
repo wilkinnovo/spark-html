@@ -3,7 +3,7 @@
      no client render required. Add a post = one file like this + a static
      route in index.html + a card in blog.html + a title in main.js head(). -->
 <section class="page">
-  <a class="back" :href="app.base + '/blog'">← All posts</a>
+  <a class="back" href="{app.base}/blog">← All posts</a>
 
   <header class="head">
     <div class="row1">
@@ -14,7 +14,7 @@
   </header>
 
   <article class="body">
-    <p>We keep an honest <a :href="app.base + '/docs#known-issues'">known-issues
+    <p>We keep an honest <a href="{app.base}/docs#known-issues">known-issues
     table</a> in the docs. This release sweeps it: <strong>three core bugs
     fixed</strong>, two spark-ssr fixes (one found while verifying the sweep),
     and two reports we could not reproduce — now marked that way in the table,
@@ -35,7 +35,7 @@
     coercion.</p>
 
     <p><strong>2. An interpolated <code>src</code>/<code>poster</code> fetched
-    the literal <code>{expr}</code>.</strong> On an imported component, the raw
+    the literal <code spark-ignore>{expr}</code>.</strong> On an imported component, the raw
     markup briefly held <code spark-ignore>&lt;img src="{url}"&gt;</code> before
     the first patch — and the browser fired a real request for
     <code>/%7Burl%7D</code> (a cosmetic but noisy 404 on any component whose
@@ -124,7 +124,7 @@ bun add spark-ssr@^1.3.5</code></pre>
   </article>
 
   <footer class="postfoot">
-    <a class="back2" :href="app.base + '/blog'">← All posts</a>
+    <a class="back2" href="{app.base}/blog">← All posts</a>
   </footer>
 </section>
 
