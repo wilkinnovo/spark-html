@@ -10,13 +10,15 @@
 # Env:
 #   JFB_DIR  work clone (default ~/.cache/spark-bench/jfb — NOT /tmp: tmpfs quota)
 #   SYMBOL   a symbol that must appear in the served bundle (stale-dist guard)
-#   CHROME   chrome binary (default /snap/bin/chromium; CI uses /usr/bin/google-chrome)
+#   CHROME   browser binary (default: /snap/bin/chromium, else `chromium` on PATH; CI uses /usr/bin/google-chrome)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 JFB=${JFB_DIR:-$HOME/.cache/spark-bench/jfb}
 PIN=$(cat "$HERE/jfb-pin.txt")
-CHROME=${CHROME:-/snap/bin/chromium}
+# The ledger browser is plain Chromium: the snap on Ubuntu, the distro package
+# elsewhere (Arch/Omarchy: /usr/bin/chromium). $CHROME overrides both.
+CHROME=${CHROME:-$([ -x /snap/bin/chromium ] && echo /snap/bin/chromium || command -v chromium || echo /snap/bin/chromium)}
 COUNT=6 HEADLESS="--headless" BENCH="" SKIP_INSTALL=0 GATE=""
 while [ $# -gt 0 ]; do case "$1" in
   --count) COUNT=$2; shift 2;;
@@ -32,7 +34,7 @@ esac; done
 # "Browser was not found", and never reaches the table.
 if [ ! -x "$CHROME" ]; then
   echo "FATAL: no browser at CHROME=$CHROME" >&2
-  echo "  The ledger browser is snap Chromium:   sudo snap install chromium" >&2
+  echo "  The ledger browser is plain Chromium:  sudo snap install chromium   (Arch/Omarchy: sudo pacman -S chromium)" >&2
   echo "  Or name another Chromium-based build:  CHROME=/path/to/chrome $0 ..." >&2
   for c in chromium chromium-browser google-chrome google-chrome-stable; do
     p=$(command -v "$c" 2>/dev/null) && echo "  found on this machine: $p" >&2 || true
