@@ -109,8 +109,9 @@ export function scanDirectiveTypos(root = document) {
         const s = suggest(attr.slice(1), COMMON_ATTRS);
         hit = s && ':' + s;
       } else if (attr.startsWith('@')) {
-        const s = suggest(attr.slice(1), COMMON_EVENTS);
-        hit = s && '@' + s;
+        // `@event` is not Spark syntax — the runtime ignores it. Flag every
+        // one and point at on<event>={…} (not at `@click`, which is just as dead).
+        hit = 'on' + (suggest(attr.slice(1), COMMON_EVENTS) || attr.slice(1));
       } else if (attr.startsWith('bind:')) {
         const s = suggest(attr.slice(5), BINDABLE);
         hit = s && 'bind:' + s;

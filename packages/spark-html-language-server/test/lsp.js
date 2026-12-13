@@ -545,16 +545,18 @@ await test('directive typos: near-misses flagged with the suggestion; legal cust
 <template esle><p>fallback</p></template>
 <p :data-anything="c">fine</p>
 <p :glow="c">custom attr, fine</p>
-<button @party="{go}">custom event, fine</button>
+<button @party="{go}">not Spark syntax either: onparty={go}</button>
 <script>
   let c = 'x', draft = '';
   function go() {}
 </script>`);
   const typos = a.diagnostics.filter((d) => d.code === 'directive-typo');
   const msgs = typos.map((d) => d.message).join('\n');
-  assert.equal(typos.length, 4, msgs || 'expected 4 typo findings');
+  assert.equal(typos.length, 5, msgs || 'expected 5 findings');
   assert.match(msgs, /':clas'.*':class'/);
-  assert.match(msgs, /'@clcik'.*'@click'/);
+  // @event is not Spark syntax: every one is flagged and pointed at on<event>
+  assert.match(msgs, /'@clcik'.*'onclick'/);
+  assert.match(msgs, /'@party'.*'onparty'/);
   assert.match(msgs, /'bind:vlaue'.*'bind:value'/);
   assert.match(msgs, /'esle'.*'else'/);
   // offsets land on the attribute itself

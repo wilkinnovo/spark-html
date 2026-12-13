@@ -80,10 +80,10 @@ await test('diagnose: typo scan flags near-misses, never legal customs', async (
     <template esle><p>f</p></template>
     <p :data-anything="c">fine</p>
     <p :glow="c">fine</p>
-    <button @party="{go}">fine</button>
+    <button @party="{go}">not Spark syntax</button>
     <template each="t in todos" key="t.id"><i>{t}</i></template>`, host);
   const found = scanDirectiveTypos(host).map((f) => `${f.attr}→${f.suggestion}`).sort();
-  assert.deepEqual(found, [':clas→:class', '@clcik→@click', 'bind:vlaue→bind:value', 'esle→else']);
+  assert.deepEqual(found, [':clas→:class', '@clcik→onclick', '@party→onparty', 'bind:vlaue→bind:value', 'esle→else']);
 });
 
 await test('diagnose: every rule message is drift-pinned to the docs page', async () => {

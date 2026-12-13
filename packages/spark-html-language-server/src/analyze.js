@@ -680,7 +680,10 @@ export function analyze(text, { ssrPage = false, routeParams = [] } = {}) {
     if (attr.startsWith(':')) {
       if (!attr.startsWith(':data-')) { const c = suggestTypo(attr.slice(1), TYPO_COMMON_ATTRS); sug = c && ':' + c; }
     } else if (attr.startsWith('@')) {
-      const c = suggestTypo(attr.slice(1), TYPO_COMMON_EVENTS); sug = c && '@' + c;
+      // `@event` is not Spark syntax at all — the runtime ignores it (a dead
+      // button). Flag EVERY one and point at the real spelling, on<event>={…}
+      // (this used to "correct" `@clcik` to `@click`, which does nothing either).
+      sug = 'on' + (suggestTypo(attr.slice(1), TYPO_COMMON_EVENTS) || attr.slice(1));
     } else {
       const c = suggestTypo(attr.slice(5), TYPO_BINDABLE); sug = c && 'bind:' + c;
     }
