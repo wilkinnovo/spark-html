@@ -311,7 +311,9 @@ model will be tempted to, and shouldn't:**
   bracket-depth cleverness was tried and REVERTED (still a scanner — can't do
   template literals / block comments / regex; adds risk to capture code). If
   ever addressed, the identity-aligned move is a loud fix-naming warning, not a
-  smarter regex. bugs.md #3.
+  smarter regex. bugs.md #3. **Addressed in spark-ssr 1.6.0 without touching the
+  scanner:** over-matched names are returned through a `typeof` guard
+  (undefined, not a ReferenceError). Still do not make the scanner smarter.
 - **`table="X"` means THE X table as a source** — want a subset/join, write the
   SQL. (#7's fix is the ONE exception: the auth table is scoped for security.)
 - **An interactive page's `<script>` is the CLIENT component and never runs

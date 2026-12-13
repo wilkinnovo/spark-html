@@ -267,51 +267,6 @@ false positive** in ssr 1.3.2 — see pitfalls.md "San-App port audit".)
   "Expected length" console errors (value still patches correctly after).
   Cosmetic. Docs row in #known-issues; fix pattern: literal SVG attrs +
   CSS sizing (see San-App components/wordmark.html). Found 2026-07-15.
-- **A non-interactive page's `<script>` runs server-side as a plain
-  `AsyncFunction` body — static `import` and the ambient `useStore` both
-  break there, with no clear error.** `shouldHydrate(pd)` (page.js) decides
-  per ROUTE, not per file: `pd.analysis.interactive` is `handlers.length >
-  0 || topBinds.length > 0 || rowBinds.length > 0`, OR-merged across the
-  page AND its full layout chain (`mergeAnalyses` in parse.js) — a page
-  with zero `onclick`/`bind:`/`:checked` of its own, whose layout also has
-  none, never hydrates. Its `<script>` (concatenated with every layout's
-  `<script>` — `pageData()`'s `code = parsed.map(p => p.code).join('\n')`
-  in server.js) is instead wrapped in `new AsyncFunction('req','db','fetch',
-  'mail', code)` and run server-side (`runPageScript`, page.js). A static
-  `import {x} from 'y'` there throws `SyntaxError: Unexpected token '{'.
-  import call expects one or two arguments.` — and that throw happens at
-  the `new AsyncFunction(...)` call itself, OUTSIDE runPageScript's own
-  try/catch, so it isn't the usual soft-fail (empty props); the request
-  502/500s. `useStore` isn't passed as a param on this path either, so it's
-  a plain `ReferenceError` if referenced unguarded (`typeof useStore ===
-  'function'` is the one safe check — never throws on an undeclared
-  identifier). Two traps compound this: (1) since a layout's script is
-  glued onto EVERY page's script, a **layout script that imports something
-  or calls `useStore` silently breaks every currently-non-interactive page
-  using that layout** — a change to an unrelated page (giving it its first
-  real handler) can flip a shared layout from "fine so far" to "breaks
-  three other routes," and vice versa; (2) `namesOf()` (the regex deciding
-  which top-level names come back out of the server AsyncFunction into the
-  template's scope) only matches `^\s*(?:let|const|var)\s+NAME` — a
-  `function NAME() {}` declaration is invisible to the template on this
-  path even though it exists in the script; use `const NAME = (...) =>
-  {...}` for anything the template needs to call. Workaround: either give
-  the page one genuine handler so the whole merged bundle hydrates (a bare
-  identifier, `onclick={fn}` — the interactivity-detection regex only
-  recognizes a bare name or a single-bare-loop-var call like
-  `onclick={fn(row)}` inside `each`; `onclick={fn('literal')}` does NOT
-  count toward `handlers`, even though it works fine once the page is
-  ALREADY interactive some other way), or, if the page must stay
-  non-interactive (e.g. a plain `redirect=`/`flash=` form — hydrating it
-  loses those fields entirely, see the next bullet — CONFIRMED, not the
-  auto-synthesis guess this bullet used to make), avoid import/`useStore` in
-  that script entirely and derive any per-request signal server-side instead
-  (e.g. `req.headers['accept-language']`). Found porting San-App: a shared
-  `_layout.html` script doing `import {t} from '/i18n.js'; const lang =
-  useStore('lang');` for nav-label translation worked on every
-  already-interactive page and 500'd `/login`, `/signup`, and `/` (all
-  handler/bind-free) until each got its own workaround. Not yet a numbered
-  `bugs.md` entry.
 **This list IS the bug tracker now** (mirrored user-facing in the website docs'
 `#known-issues` table). The old repo-root `bugs.md` and `examples/San-App/bugs.md`
 were REMOVED (2026-07-14) after consolidating everything here — do not look for
@@ -345,7 +300,30 @@ core budget. Still open: a shared (multi-instance) limiter is a
 `middleware.html` job by design; authored `api/` endpoints have open shapes
 in OpenAPI.
 
-**spark-ssr CURRENT: 1.5.0** (2026-12-13): OpenAPI `components.schemas`
+**1.10 (2026-12-13) — the three items 1.9 deferred, decided and landed:**
+(1) CORE 1.10.0 — props are visible WHILE the child's script runs (was the
+"Props are applied after the script runs" limit, corpus `hn-…`). Two parts,
+both in component.js: `makeScope` seeds passed values into `raw` and the
+set trap swaps the passed value in for the default on an `export let`'s
+first write (`init`); `bootComponent` defers a child whose owner's script is
+still importing (`a.__sparkScriptReady.then(() => bootComponent(el))`) so
+the answer does NOT depend on whether the parent has an import — the half
+fix proposal-1.9 §11 warned against. A private `let` is still never set by a
+prop. `let total = items.length` is now a snapshot of the FIRST value, not
+of the default; `$:` is still how to follow a prop (the LSP hint says so).
++67 gz → 18,330/18,432. (2) spark-ssr 1.6.0 — ONE RULE for a page script: a
+handler-free page runs it on the server as the same code the browser would
+run: static `import` is rewritten to an awaited import (`serverImports` /
+`importFor` in page.js; `/x.js` = public/ then root, `./x` = pages/, else a
+package), `useStore()` is an empty per-request object, `onMount` never runs.
+A layout script with import/useStore no longer 500s handler-free pages.
+(3) spark-ssr 1.6.0 — D5 resolved the non-scanner way: every returned
+let/const/var goes through a `typeof` guard, so a line-leading `let` inside a
+callback is just undefined instead of discarding the script. The scanner is
+untouched. e2e also runs the corpus + relocation gate in Firefox and WebKit
+(`E2E_BROWSER`, e2e.yml `browsers` job).
+
+**spark-ssr 1.5.0** (2026-12-13): OpenAPI `components.schemas`
 (`<Name>` row + `<Name>Input` per table; auth `password` is input-only),
 inserts documented `201`, `client.ts` exports the types and returns
 `TypedResponse<T>` (still a `Response`); the CLI accepts `--api` / `--html`

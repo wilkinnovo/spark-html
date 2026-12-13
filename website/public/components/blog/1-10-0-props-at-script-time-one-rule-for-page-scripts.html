@@ -1,0 +1,129 @@
+<!-- A blog post authored as real HTML (not a JS string): the prose lives in
+     the markup so it prerenders into the static page — crawlable, shareable,
+     no client render required. Add a post = one file like this + a static
+     route in index.html + a card in blog.html + a title in main.js head(). -->
+<section class="page">
+  <a class="back" href="{app.base}/blog">← All posts</a>
+
+  <header class="head">
+    <div class="row1">
+      <span class="tag tag-release">Release</span>
+      <time class="date" datetime="2026-12-13">2026-12-13</time>
+    </div>
+    <h1 class="title">spark-html 1.10.0 and spark-ssr 1.6.0: three limits removed</h1>
+  </header>
+
+  <article class="body">
+    <p>1.9 fixed 38 bugs and wrote down the ones it left alone. This release
+    takes three of those off the list. Nothing new to learn: three things you
+    would expect to work now do.</p>
+
+    <h2 id="props">A script sees its props</h2>
+    <p>Until now a component's script ran with its defaults, and the passed
+    values were applied afterwards. So this printed <code>0</code>:</p>
+    <pre spark-ignore><code>&lt;!-- parent --&gt;
+&lt;div import="components/cart" items="{list}"&gt;&lt;/div&gt;
+
+&lt;!-- components/cart.html --&gt;
+&lt;p&gt;{total} items&lt;/p&gt;
+&lt;script&gt;
+  export let items = [];
+  let total = items.length;      // was 0, is now list.length
+&lt;/script&gt;</code></pre>
+    <p>In spark-html 1.10 the script sees what was passed. It holds wherever
+    the placeholder is: beside the parent's state, in a loop row, in an
+    <code>if</code> block, and under a parent whose own script is still
+    waiting on an <code>import</code>. That last case is why this was put off:
+    fixing only the easy cases would have made the answer depend on whether
+    the parent imports something. A child of such a parent now boots when the
+    parent is ready.</p>
+    <p>The script still runs once, so <code>total</code> above is a snapshot
+    of the first value. To follow a prop as it changes, the answer is the
+    same as before: <code>$: total = items.length</code>. A private
+    <code>let</code> is still never set from outside.</p>
+
+    <h2 id="page-scripts">One rule for a page script in spark-ssr</h2>
+    <p>A spark-ssr page with handlers hydrates, and its script runs in the
+    browser. A page without any runs its script on the server. Those were two
+    different environments: on the server a static <code>import</code> did not
+    compile and <code>useStore</code> did not exist. Since a layout's script is
+    joined to every page under it, a layout that imported one helper could
+    turn every handler-free page into a 500.</p>
+    <p>In spark-ssr 1.6.0 it is the same code either way:</p>
+    <pre spark-ignore><code>&lt;script&gt;
+  import { t } from '/i18n.js';       // public/i18n.js, or a package
+  const lang = useStore('lang');      // an empty object on the server
+  const title = t(lang.code || 'en', 'welcome');
+&lt;/script&gt;
+&lt;h1&gt;{title}&lt;/h1&gt;</code></pre>
+    <p>On the server, <code>/x.js</code> is the file the browser would fetch,
+    <code>./x.js</code> is relative to <code>pages/</code>, and anything else is
+    a package. <code>useStore</code> returns an empty object, because stores
+    are browser state. <code>onMount</code> never runs.</p>
+
+    <h2 id="callback-let">A <code>let</code> inside a callback</h2>
+    <p>A server-run page script returns its top-level names to the template.
+    It finds them by looking at how lines start, so a <code>let</code> at the
+    start of a line inside a callback was taken for one, and the whole script
+    was thrown away with "x is not defined". Those names now pass through a
+    <code>typeof</code> check on the way out. The scanner is unchanged; a
+    misread name is simply undefined.</p>
+
+    <h2 id="browsers">Tested in three engines</h2>
+    <p>The 53-case corpus from 1.9 and the relocation gate now run in Firefox
+    and WebKit as well as Chromium, on every push. All three pass.</p>
+
+    <h2 id="upgrade">Upgrading</h2>
+    <p>The runtime is 17.90 kB gzipped (was 17.83). One change to check for:
+    a script that relied on reading a prop's <em>default</em> at the top level
+    now reads the passed value.</p>
+    <pre spark-ignore><code>bun add spark-html@^1.10.0 spark-ssr@^1.6.0</code></pre>
+  </article>
+
+  <footer class="postfoot">
+    <a class="back2" href="{app.base}/blog">← All posts</a>
+  </footer>
+</section>
+
+<script>
+  // Baked into <head> at prerender (spark-prerender reads these off scope).
+  let pageTitle = 'Spark — 1.10.0: a script sees its props; one rule for page scripts';
+  let pageDescription = 'spark-html 1.10.0 and spark-ssr 1.6.0 remove three documented limits: props are visible while a script runs, a spark-ssr page script is the same code on the server and in the browser, and a let inside a callback no longer discards it.';
+  let ogTitle = 'spark-html 1.10.0 and spark-ssr 1.6.0: three limits removed';
+  let ogDescription = 'A script sees its props. A spark-ssr page script may import and use stores on the server. Tested in Chromium, Firefox and WebKit.';
+  const app = useStore('app');
+</script>
+
+<style>
+  .page { padding: 64px 0 90px; min-height: calc(100vh - 220px); max-width: 720px; }
+  .back, .back2 { font-size: 13px; color: var(--muted); }
+  .back:hover, .back2:hover { color: var(--spark-ink); }
+  .back { display: inline-block; margin-bottom: 28px; }
+  .head { margin-bottom: 30px; }
+  .row1 { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .tag {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    padding: 3px 9px; border-radius: 999px; color: #000; background: var(--spark);
+  }
+  .tag-fix { background: var(--spark); }
+  .tag-release { background: #7ce29b; }
+  .tag-news { background: #8fc6ff; }
+  .date { font-size: 12.5px; color: var(--muted-dim); }
+  .title { font-size: clamp(26px, 4.4vw, 38px); font-weight: 800; letter-spacing: -.03em; line-height: 1.25; }
+
+  /* article prose — matches the docs page's typographic system */
+  .body h2 { font-size: 20px; margin: 40px 0 14px; padding-top: 20px; border-top: 1px solid var(--border); letter-spacing: -.01em; font-weight: 700; scroll-margin-top: 24px; }
+  .body p { margin: 12px 0; font-size: 15px; color: var(--muted); line-height: 1.8; }
+  .body p strong { color: var(--text); font-weight: 600; }
+  .body a { color: var(--spark-ink); }
+  .body code { font-size: 13px; background: var(--surface-2); padding: 2px 6px; color: var(--spark-ink); }
+  .body pre { background: var(--surface); border: 1px solid var(--border); padding: 16px 18px; font-size: 13px; line-height: 1.7; color: var(--muted); overflow-x: auto; margin: 16px 0; white-space: pre; }
+  .body pre code { background: none; padding: 0; color: inherit; }
+
+  .postfoot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); }
+
+  @media (max-width: 720px) {
+    .page { padding: 36px 0 60px; }
+    .body pre { padding: 12px 14px; font-size: 12.5px; }
+  }
+</style>

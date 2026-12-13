@@ -33,7 +33,7 @@ it, and Spark makes it reactive.
 </script>
 ```
 
-There is no compiler and no virtual DOM. The runtime is 17.83 kB gzipped and
+There is no compiler and no virtual DOM. The runtime is 17.90 kB gzipped and
 has no dependencies.
 
 On the krausest js-framework-benchmark, spark-html 1.9.1 takes 1.17× as long as
@@ -239,7 +239,7 @@ The runtime:
 
 | Package | What it does |
 |---|---|
-| [`spark-html`](packages/spark/README.md) | Components, reactivity, stores (`store`, `derived`), form binding (`bind:form`), scoped styles and `npx spark-html doctor`. 17.83 kB gzipped, no dependencies. |
+| [`spark-html`](packages/spark/README.md) | Components, reactivity, stores (`store`, `derived`), form binding (`bind:form`), scoped styles and `npx spark-html doctor`. 17.90 kB gzipped, no dependencies. |
 
 Everything else is optional. Install only what you need.
 
