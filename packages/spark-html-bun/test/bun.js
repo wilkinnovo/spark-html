@@ -4,7 +4,7 @@
  * invokes it through scripts/test-bun.mjs, which skips when bun is absent.
  */
 import { strict as assert } from 'node:assert';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync, renameSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync, renameSync, symlinkSync, cpSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -34,13 +34,12 @@ function makeProject() {
   writeFileSync(join(root, 'package.json'), JSON.stringify({
     name: 'x', type: 'module', dependencies: { 'spark-html': '*' },
   }));
-  // Symlink spark-html into the temp project so Bun can resolve it from
-  // the import map builder. spark-html-bun has no dependency on spark-html
-  // itself (it's dev tooling, not a runtime consumer), so its own
-  // node_modules never gets a symlink from `bun install` — resolve the
-  // sibling workspace package by its known monorepo path instead of
-  // relying on node_modules hoisting (which varies with how the OTHER
-  // companions declare their spark-html dependency).
+  // Install spark-html into the temp project as a REAL directory under
+  // node_modules — the shape every registry install has. (It used to be a
+  // symlink into the workspace, whose resolved path has no `node_modules`
+  // segment, which hid the 1.1.0 build bug: materializeModules' copy filter
+  // rejected the package root itself.) spark-html-bun has no dependency on
+  // spark-html, so resolve the sibling workspace package by its monorepo path.
   try {
     const testDir = dirname(fileURLToPath(import.meta.url));
     const siblingPkg = join(testDir, '..', '..', 'spark');
@@ -49,7 +48,8 @@ function makeProject() {
       : dirname(Bun.resolveSync('spark-html/package.json', testDir));
     const nm = join(root, 'node_modules');
     mkdirSync(nm);
-    symlinkSync(src, join(nm, 'spark-html'));
+    mkdirSync(join(nm, 'spark-html'));
+    for (const f of ['package.json', 'dist', 'src']) cpSync(join(src, f), join(nm, 'spark-html', f), { recursive: true });
   } catch { /* non-monorepo — skip, tests may fail but won't throw setup errors */ }
   return root;
 }
@@ -354,7 +354,7 @@ await test("build: a companion package's own nested spark-html copy is deduped t
 await test('build: component bare imports → import map + external core (prod/dev parity)', async () => {
   const r = makeProject();
   writeFileSync(join(r, 'public', 'components', 'counter.html'),
-    '<button @click="{add}">n {n}</button>\n' +
+    '<button onclick="{add}">n {n}</button>\n' +
     '<script>import { store } from "spark-html";\nconst s = store("s", { n: 0 });\nlet n = 0;\nfunction add() { s.n++; }</script>');
   writeFileSync(join(r, 'src', 'main.js'), "import { mount } from 'spark-html';\nexport default mount;\n");
   await build({ root: r, quiet: true });

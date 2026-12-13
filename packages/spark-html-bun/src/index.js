@@ -334,7 +334,7 @@ async function materializeModules(seed, projectRoot, outDir, base) {
     }
     const slug = pkg.replace('/', '__') + (version ? '@' + version : '');
     const dest = join(outDir, 'assets', 'modules', slug);
-    await cp(info.dir, dest, { recursive: true, filter: (src) => !/(^|\/)(node_modules|\.git)(\/|$)/.test(src) });
+    await cp(info.dir, dest, { recursive: true, filter: (src) => !/(^|\/)(node_modules|\.git)(\/|$)/.test(src.slice(info.dir.length)) });
     imports[pkg] = `${base}assets/modules/${slug}/${info.entry}`;
     for (const f of readdirSync(dest, { recursive: true })) {
       if (!/\.(js|mjs)$/.test(String(f))) continue;
