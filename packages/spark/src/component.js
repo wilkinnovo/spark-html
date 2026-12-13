@@ -36,16 +36,15 @@
  * not via makeScope). No external consumer — keep it private.
  */
 import { analyzeScript, compileScript, makeImporter } from './script.js';
-import { compileStmt, runExpr } from './expr.js';
+import { compileStmt } from './expr.js';
 import {
-  subscribeStore, reactify, REACTIVE_RAW, REACTIVE_STORE, setsIntersect,
+  subscribeStore, reactify, REACTIVE_RAW, REACTIVE_STORE,
 } from './reactivity.js';
 import { scopeCss } from './css.js';
 import {
-  capture, withCapture, shouldEval,
-  patch, walkNode, reportError, pushPrerenderWait,
-  closestComponent,
-  buildProps,
+  capture, withCapture, shouldEval, spill,
+  patch, reportError, pushPrerenderWait,
+  ownerOf, pushProps,
   ELEMENT_NODE,
 } from './index.js';
 
@@ -86,7 +85,7 @@ function makeScope(rawCode, componentEl, props = {}) {
   const mountCallbacks = [];
   const builtins = {
     useStore: (name) => subscribeStore(name, componentEl, scopeRef),
-    props: { ...props },
+    props, // the live props object — pushProps keeps it current
     // onMount(fn) — runs after the component is booted and painted.
     // A returned function is kept as a cleanup hook on the element.
     onMount: (fn) => mountCallbacks.push(fn),
@@ -164,13 +163,22 @@ function makeScope(rawCode, componentEl, props = {}) {
       if (value && typeof value === 'object' && value[REACTIVE_RAW]) {
         value = value[REACTIVE_RAW];
       }
+      const prev = target[key];
       target[key] = value;
       if (!ready) return true; // initialization writes: no scheduling/tracking
       if (inReactive) {
         // A `$:` write during a flush: extend the live gating set so nodes
         // reading this key re-evaluate in the same pass. Don't reschedule —
         // the in-progress flush will patch once at the end.
-        if (capture.dirtyKeys) capture.dirtyKeys.add(key);
+        // In a full sweep only a key some earlier statement already READ
+        // counts (it is stale). Otherwise full-pass `$:` writes stay OUT of
+        // the gating set: every statement re-runs in a full pass, so a
+        // `$: opts = {…}` would re-fire the very <template await> whose
+        // settle caused the pass — forever.
+        // — except a CHANGED primitive, which is safe to hand to the flush's
+        // own key set (`$: id = route.params.id` feeding an await).
+        if (seen ? seen.has(key) : capture.dirtyMode) capture.dirtyKeys.add(key);
+        else if (outer && prev !== value && typeof value !== 'object') outer.add(key);
         return true;
       }
       // Normal write (e.g. an event handler): record the key and coalesce
@@ -186,7 +194,13 @@ function makeScope(rawCode, componentEl, props = {}) {
   componentEl.__sparkSchedule = schedule;
   // Force a full (non-targeted) re-evaluation next flush — used by changes we
   // can't pin to a scope key (store notifications, member-path two-way writes).
-  componentEl.__sparkScheduleFull = () => { fullDirty = true; schedule(); };
+  // `obj` (a store proxy): also name the scope keys holding it, so a
+  // <template await="load(route.id)"> sees its dependency change.
+  componentEl.__sparkScheduleFull = (obj) => {
+    if (obj) for (const k in raw) if (raw[k] === obj) dirtyKeys.add(k);
+    fullDirty = true;
+    schedule();
+  };
 
   // Re-run `$:` statements. Guarded so a reactive assignment doesn't
   // recurse into another full reactive pass; the patch after the outer
@@ -203,14 +217,33 @@ function makeScope(rawCode, componentEl, props = {}) {
       });
     }
   };
+  // Full-pass bookkeeping: `seen` = keys read by the statements that already
+  // ran this sweep; `stale` = keys a LATER statement then wrote (set trap).
+  let seen = null;
+  let stale;
+  let outer; // the flush's own key set while a full pass runs its `$:` sweep
   function runReactive() {
     if (!ready || inReactive || reactiveEffects.length === 0) return;
     inReactive = true;
+    const mode = capture.dirtyMode;
+    const keys = outer = capture.dirtyKeys;
     try {
-      if (!capture.dirtyMode) {
-        // Full pass: run every `$:` statement, (re)recording its deps.
-        for (const eff of reactiveEffects) withCapture(eff, runEffect, eff);
-      } else {
+      if (!mode) {
+        // Full pass: run every `$:` statement once, in source order,
+        // (re)recording its deps. A statement that read a key which a later
+        // one then wrote is stale — it takes the dirty fixpoint below, so the
+        // ORDER statements are written in never changes the result (and a
+        // well-ordered script pays nothing: `stale` stays empty).
+        stale = capture.dirtyKeys = new Set();
+        seen = new Set();
+        for (const eff of reactiveEffects) {
+          withCapture(eff, runEffect, eff);
+          spill(eff.__sparkReadKeys || '', seen);
+        }
+        seen = null;
+        capture.dirtyMode = stale.size > 0;
+      }
+      if (capture.dirtyMode) {
         // Dirty pass: run only statements whose deps changed. A statement's
         // write extends capture.dirtyKeys (via the set trap), which can make a
         // later statement newly dirty — so iterate to a fixpoint. The pass
@@ -234,15 +267,9 @@ function makeScope(rawCode, componentEl, props = {}) {
       }
     } finally {
       inReactive = false;
+      capture.dirtyMode = mode;
+      capture.dirtyKeys = keys;
     }
-  }
-
-  // Re-render any content this component lent to a child's <slot>. It lives
-  // inside the child but belongs to us, so our patch must refresh it too.
-  function patchSlots() {
-    const lent = componentEl.__sparkSlotProjected;
-    if (!lent) return;
-    for (const n of lent) if (n.isConnected) walkNode(n, scope, false);
   }
 
   // Microtask-batched flush: recompute reactive statements once, then patch
@@ -252,16 +279,18 @@ function makeScope(rawCode, componentEl, props = {}) {
   let scheduled = false;
   function flush() {
     scheduled = false;
+    // Detached (parked by app code, mid-move): keep every pending change and
+    // make the next flush a full pass — dropping it here left the DOM stale
+    // for good once a later narrow pass ran.
+    if (!componentEl.isConnected) { componentEl.__sparkParked = fullDirty = true; return; }
     // Swap the dirty set out (cheaper than copying) so writes during the
-    // flush accumulate into a fresh set for the next round. An untouched
-    // (empty) set is simply kept — no allocation on store-driven flushes.
-    const keys = dirtyKeys.size ? dirtyKeys : null;
-    if (keys) dirtyKeys = new Set();
+    // flush accumulate into a fresh set for the next round.
+    const keys = dirtyKeys;
+    dirtyKeys = new Set();
     const items = dirtyItems.size ? dirtyItems : null;
     if (items) dirtyItems = new Set();
     const wasFull = fullDirty;
     fullDirty = false;
-    if (!componentEl.isConnected) return;
 
     // Three modes (the update is wrapped so a throw is contained to THIS
     // component — logged + overlay — instead of wedging it as an uncaught
@@ -274,53 +303,53 @@ function makeScope(rawCode, componentEl, props = {}) {
     //     mutated rows — O(changed) instead of O(rows).
     //   • full pass       — anything else (mixed, store, Map/Set, scheduleFull,
     //     a non-loop deep mutation): re-walk everything. Never stale.
-    capture.dirtyMode = !wasFull && !!keys && !items;
-    capture.dirtyKeys = capture.dirtyMode ? keys : null;
-    capture.dirtyItems = (!wasFull && items && !keys) ? items : null;
+    flushing = 1;
+    capture.dirtyMode = !wasFull && keys.size > 0 && !items;
+    // ALWAYS the keys written this flush, whatever the mode: dirtyMode decides
+    // gating; a <template await> re-fires on them even in a full pass, and
+    // `$:` writes land here in every mode.
+    capture.dirtyKeys = keys;
+    capture.dirtyItems = (!wasFull && items && !keys.size) ? items : null;
     try {
+      if (chain > 100) throw Error('render loop — a template {expr} is writing state');
       runReactive();
       patch(componentEl, scope);
-      patchSlots();
-      // Reactive props (M2.1): push updates to child components whose
-      // whole-value {expr} prop deps changed since the last flush.
-      if (!isPrerender()) {
-        for (const child of componentEl.childNodes) {
-          if (child.nodeType !== ELEMENT_NODE || !child.__sparkNamed || !child.__sparkScope) continue;
-          const rps = child.__sparkReactiveProps;
-          if (!rps) continue;
-          for (const rp of rps) {
-            if (!capture.dirtyMode || setsIntersect(rp.deps, capture.dirtyKeys)) {
-              child.__sparkScope[rp.name] = runExpr(rp.fn, rp.code, scope);
-            }
-          }
-        }
-      }
     } catch (e) {
       reportError(e, { phase: 'update', component: componentEl.getAttribute('name') });
     } finally {
+      flushing = 0;
       capture.dirtyMode = false;
       capture.dirtyKeys = null;
       capture.dirtyItems = null;
     }
   }
+  // A write DURING a patch re-schedules it. A template expression that
+  // writes state it reads never settles: an unbounded microtask loop — a
+  // frozen tab with no message. `chain` counts patch-time re-schedules in a
+  // row (any write from outside a patch resets it); past 100, flush() throws
+  // into its own error report instead of patching again.
+  let flushing = 0;
+  let chain = 0;
   function schedule() {
     if (scheduled) return;
+    chain = flushing ? chain + 1 : 0;
     scheduled = true;
     queueMicrotask(flush);
   }
 
   // Shared post-script sequence: mark ready, apply props over `export let`
   // defaults, run `$:` once, render.
+  // The ONE way a prop reaches this scope — initial values and every later
+  // push alike. A private (non-`export`) declaration is never overridden.
+  const setProp = componentEl.__sparkProp = (key, value) => {
+    if (propNames.has(key) || !seedNames.includes(key)) scope[key] = value;
+  };
   const finish = () => {
+    for (const key in props) setProp(key, props[key]);
     ready = true;
     componentEl.__sparkScopePending = false;
-    for (const [key, value] of Object.entries(props)) {
-      if (propNames.has(key)) raw[key] = value;
-      else if (!Object.hasOwn(raw, key)) raw[key] = value;
-    }
     runReactive();
     patch(componentEl, scope);
-    patchSlots();
   };
   // A throw here means the whole <script> failed to run, so none of the
   // component's state/handlers exist — make that unmistakable.
@@ -422,13 +451,22 @@ export function bootComponent(el) {
       }
     }
 
+    // Dynamic props of a top-level placeholder: evaluate them NOW, in the
+    // scope that authored it, so the script never sees an unevaluated prop.
+    // (An owner still awaiting its own imports pushes on its first patch.)
+    if (el.__sparkPT && !el.__sparkPS) {
+      const a = ownerOf(el);
+      if (a && a.__sparkScope && !a.__sparkScopePending) pushProps(el, a.__sparkScope);
+    }
     if (scriptSrc) {
       el.__sparkScope = makeScope(scriptSrc, el, el.__sparkProps || {});
     } else {
       // A script-less component is pure UI — but it needs a reactive scope
       // proxy so dep tracking captures its bindings (for dirty-mode gating)
       // and writes through __sparkSchedule trigger re-renders (M2.1).
-      const raw = { ...el.__sparkProps };
+      const props = el.__sparkProps;
+      const raw = { ...props, props }; // `props.x` reads like a scripted component
+      el.__sparkProp = (key, value) => { scope[key] = value; };
       let scheduled = false;
       const trigger = () => {
         if (scheduled) return;
@@ -446,39 +484,17 @@ export function bootComponent(el) {
         set(target, key, value) {
           if (typeof key === 'symbol') { target[key] = value; return true; }
           target[key] = value;
-          if (capture.dirtyKeys) capture.dirtyKeys.add(key);
           trigger();
           return true;
         },
       });
       el.__sparkScope = scope;
-      el.__sparkSchedule = trigger;
+      el.__sparkSchedule = el.__sparkScheduleFull = trigger;
       patch(el, scope);
     }
   } catch (e) {
     reportError(e, { phase: 'boot', component: tag });
     reveal(el); // don't strand a failed component cloaked/invisible
-  }
-
-  // Retry props that read the ENCLOSING component's own state (buildProps'
-  // `__sparkPend`) — that ancestor is guaranteed booted by now
-  // (querySelectorAll + forEach visits it first, in document order). Its
-  // scope may still be filling in, though (an async `import` in its own
-  // script) — wait for that, then re-patch: `el`'s own first patch above
-  // may already have run against the not-yet-resolved value. Also wait for
-  // `el`'s OWN scriptReady (if it has one) before that re-patch — otherwise
-  // the retry can fire (and patch `el`) before `el`'s own async imports
-  // have resolved, evaluating its template against an incomplete scope.
-  if (el.__sparkPend) {
-    const a = closestComponent(el);
-    const retry = () => {
-      if (!a || !a.__sparkScope) return;
-      Object.assign(el.__sparkScope, buildProps(el.__sparkPend, a.__sparkScope, el));
-      patch(el, el.__sparkScope);
-    };
-    const waits = [a && a.__sparkScriptReady, el.__sparkScriptReady].filter(Boolean);
-    if (waits.length) Promise.all(waits).then(retry, retry);
-    else retry();
   }
 
   const finishBoot = () => requestAnimationFrame(() => {

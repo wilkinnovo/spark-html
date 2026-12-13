@@ -12,9 +12,7 @@
  * Stays a string scanner, not a real parser, until post-1.0. Every rewrite
  * and scan pass is string/comment-aware (braceDepths marks string interiors
  * negative; the depth-0 gates reject them), so code-like text inside string
- * literals is left byte-intact. The one construct it cannot parse is a
- * regex literal containing a quote — that gets a loud console.warn naming
- * the fix (warnScan) instead of a silent misread.
+ * literals is left byte-intact — regex literals included (litEnd).
  */
 
 // ─── `$:` extraction (multi-line aware) ───────────────────────────────
@@ -51,15 +49,23 @@ export function skipString(src, i) {
   return i;
 }
 
-// Loud dev error for the one construct the scanner cannot parse: a regex
-// literal containing a quote (skipString misreads the quote as a string
-// opener and bails at the newline, misreading the rest of that line).
-const scanWarned = new Set();
-function warnScan(src, i, j) {
-  const near = src.slice(i, Math.min(j, i + 50));
-  if (scanWarned.has(near)) return;
-  scanWarned.add(near);
-  console.warn(`[spark] unterminated ${src[i]} string in <script> near ${near} — a regex literal with a quote can't be scanned — use new RegExp() or an imported .js module.`);
+// End index of the string / template / REGEX literal starting at `i`, else
+// 0. A `/` opens a regex only where an expression can start — never right
+// after a value (identifier, number, `)`, `]`; that one is a division),
+// except after `return`/`typeof`/`case`. A regex can't span lines, so a `/`
+// with no closing slash on its line is a division too. This is what keeps a
+// quote, a brace or `//` INSIDE a regex (`/^https?:\/\//`) from being read
+// as a string, a block or a comment by every pass below.
+const REGEX = /\/(?:\\.|\[(?:\\.|[^\]\\\n])*]|[^/\\\n[])+\//y;
+export function litEnd(src, i) {
+  const c = src[i];
+  if (c === '"' || c === "'" || c === '`') return skipString(src, i);
+  if (c !== '/' || src[i + 1] === '*') return 0;
+  let j = i;
+  while (src[--j] === ' ');
+  if (/[\w$)\]]/.test(src[j]) && !/\b(?:return|typeof|case)$/.test(src.slice(0, j + 1))) return 0;
+  REGEX.lastIndex = i;
+  return REGEX.test(src) ? REGEX.lastIndex : 0;
 }
 
 // The {/} nesting depth at every position in `src`. Positions inside
@@ -83,9 +89,8 @@ export function braceDepths(src) {
   let i = 0;
   while (i < src.length) {
     const c = src[i];
-    if (c === '"' || c === "'" || c === '`') {
-      const j = skipString(src, i);
-      if (j === i + 1 || src[j - 1] !== c) warnScan(src, i, j);
+    const j = litEnd(src, i);
+    if (j) {
       for (let k = i; k < j && k < src.length; k++) depths[k] = ~depth;
       i = j;
       continue;
@@ -123,7 +128,8 @@ function stripComments(src) {
   let i = 0;
   while (i < src.length) {
     const c = src[i];
-    if (c === '"' || c === "'" || c === '`') { const j = skipString(src, i); out += src.slice(i, j); i = j; continue; }
+    const j = litEnd(src, i);
+    if (j) { out += src.slice(i, j); i = j; continue; }
     if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') { out += ' '; i++; } continue; }
     if (c === '/' && src[i + 1] === '*') {
       const s = i;
@@ -151,14 +157,15 @@ export function extractDeclaredNames(code, depths) {
   const re = /(?:^|[\n;{}])\s*(?:let|const|var)\s+(?=[a-zA-Z_$])/g;
   let m;
   while ((m = re.exec(code)) !== null) {
-    if (depths && depths[m.index + m[0].length] < 0) continue;
+    if (depths && depths[m.index + m[0].length]) continue;
     let i = m.index + m[0].length; // at the first declarator name
     let depth = 0;
     let expectName = true;
     let lastReal = '';
     while (i < code.length) {
       const c = code[i];
-      if (c === '"' || c === "'" || c === '`') { i = skipString(code, i); lastReal = '"'; continue; }
+      const j = litEnd(code, i);
+      if (j) { i = j; lastReal = '"'; continue; }
       if (c === '(' || c === '[' || c === '{') { depth++; lastReal = c; i++; continue; }
       if (c === ')' || c === ']' || c === '}') { depth--; lastReal = c; i++; continue; }
       if (depth === 0) {
@@ -190,7 +197,8 @@ export function reactiveStatementEnd(src, start) {
   let last = ''; // last significant char (strings count as one, comments none)
   while (i < src.length) {
     const c = src[i];
-    if (c === '"' || c === "'" || c === '`') { i = skipString(src, i); last = '"'; continue; }
+    const j = litEnd(src, i);
+    if (j) { i = j; last = '"'; continue; }
     if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
     if (c === '/' && src[i + 1] === '*') { i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i++; i += 2; continue; }
     if (OPEN.includes(c)) { depth++; last = c; i++; continue; }
@@ -242,10 +250,11 @@ export function extractTopLevel(src) {
   const blank = (end) => { out += src.slice(i, end).replace(/[^\n]/g, ''); i = end; };
   while (i < src.length) {
     const c = src[i];
-    if (c === '"' || c === "'" || c === '`') { const j = skipString(src, i); out += src.slice(i, j); i = j; continue; }
+    const j = litEnd(src, i);
+    if (j) { out += src.slice(i, j); i = j; continue; }
     if (c === '/' && src[i + 1] === '/') { const s = i; while (i < src.length && src[i] !== '\n') i++; out += src.slice(s, i); continue; }
     if (c === '/' && src[i + 1] === '*') { const s = i; i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i++; i += 2; out += src.slice(s, i); continue; }
-    if (c === '$' && src[i + 1] === ':' && atBoundary()) {
+    if (!depth && c === '$' && src[i + 1] === ':' && atBoundary()) {
       const end = reactiveStatementEnd(src, i + 2);
       const stmt = src.slice(i + 2, end).trim().replace(/;\s*$/, '');
       if (stmt) reactiveStmts.push(stmt);
@@ -418,7 +427,7 @@ export function analyzeScript(rawCode) {
   let m;
   for (const n of extractDeclaredNames(codeNoComments, seedDepths)) seedNames.push(n);
   while ((m = funcRe.exec(codeNoComments)) !== null) {
-    if (seedDepths[m.index + m[0].length - m[1].length] >= 0) seedNames.push(m[1]);
+    if (!seedDepths[m.index + m[0].length - m[1].length]) seedNames.push(m[1]);
   }
   // `$: x = …` implicitly declares x
   for (const stmt of reactiveStmts) {
@@ -438,12 +447,19 @@ export function analyzeScript(rawCode) {
   // IT too would leak its name into the reactive scope the same way a
   // nested let/const would (see braceDepths above).
   let depths = braceDepths(code);
+  // A top-level function STAYS a declaration (renamed `name$`), and the scope
+  // key is assigned up front — so it hoists like JS (callable above its
+  // line) and needs no semicolon after its body (`function a(){} function
+  // b(){}`, or a declaration followed by an `(…)()` line, used to fuse into
+  // one broken expression). Every reference still goes through the scope.
+  let hoisted = '';
   let rewritten = code.replace(
     /(^|[\n;{}])(\s*)(async\s+)?function\s+([a-zA-Z_$][\w$]*)\s*\(/g,
-    (m, before, space, async_ = '', name, offset) =>
-      depths[offset + before.length] === 0
-        ? `${before}${space}${name} = ${async_}function ${name}(`
-        : m,
+    (m, before, space, async_ = '', name, offset) => {
+      if (depths[offset + before.length]) return m;
+      hoisted += `${name}=${name}$;`;
+      return `${before}${space}${async_}function ${name}$(`;
+    },
   );
   // Strip the `let`/`const`/`var` KEYWORD from declarations that start with an
   // identifier (single or comma-chained), turning `let a = 1, b = 2` into
@@ -451,6 +467,10 @@ export function analyzeScript(rawCode) {
   // `let [@…]`) is left intact — it stays block-local, as documented. Depth
   // 0 only — a nested declaration must stay a true local too (see above).
   depths = braceDepths(rewritten);
+  // Top-level `await` makes the script async, exactly like an import does —
+  // the docs' "top-level await works" no longer depends on having an import.
+  let hasImports = imports.length > 0;
+  for (const m of rewritten.matchAll(/\bawait\b/g)) hasImports ||= !depths[m.index];
   rewritten = rewritten.replace(
     /(^|[\n;{}])(\s*)(?:let|const|var)\s+(?=[a-zA-Z_$])/g,
     (m, before, space, offset) =>
@@ -458,11 +478,12 @@ export function analyzeScript(rawCode) {
   );
   // Hoist the import replays above the rest of the script, in source order —
   // ESM semantics: imports evaluate first, wherever they were written.
+  rewritten = hoisted + rewritten;
   if (imports.length) {
     rewritten = imports.map(importAssign).join('\n') + '\n' + rewritten;
   }
 
-  a = { rewritten, seedNames, propNames, reactiveStmts, hasImports: imports.length > 0 };
+  a = { rewritten, seedNames, propNames, reactiveStmts, hasImports };
   analysisCache.set(rawCode, a);
   return a;
 }

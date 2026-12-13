@@ -174,7 +174,7 @@ export function patchIf(el, scope) {
 
     if (show && !isShown) {
       m.__sparkIfRendered = [];
-      renderClones(m.__sparkIfTemplate, m, m.__sparkIfRendered, scope);
+      renderClones(m.__sparkIfTemplate, m, m.__sparkIfRendered, scope, 0, 0, el);
     } else if (!show && isShown) {
       m.__sparkIfRendered.forEach(leaveNode); // cleanups + (optional) exit anim
       m.__sparkIfRendered = [];
@@ -272,7 +272,7 @@ function applyAwaitState(el, scope) {
     : state === 'catch' ? el.__sparkCatchTpl
     : el.__sparkPendingTpl;
   const branchScope = awaitBranchScope(el, scope, state);
-  insertClones(tpl, el, el.__sparkAwaitRendered);
+  insertClones(tpl, el, el.__sparkAwaitRendered, 0, el);
   // Tag baked branch nodes during prerender so a client mount can clear them
   // (see parseAwait) and re-render without duplicating.
   if (isPrerender() && state !== 'pending') {
@@ -343,7 +343,7 @@ export function patchAwait(el, scope) {
   // Never in a full pass: that's where async settles re-render, and re-running
   // an inline expr (fetch(url)) there would mint a new promise every time.
   const reEval = firstTime
-    || (!el.__sparkAwaitOnce && capture.dirtyMode && setsIntersect(exprKeys, capture.dirtyKeys));
+    || (!el.__sparkAwaitOnce && (capture.rowForce || setsIntersect(exprKeys, capture.dirtyKeys)));
 
   if (reEval) {
     let set = el.__sparkAwaitExprKeys;
@@ -416,13 +416,19 @@ function makeLoopProto(v, iv, scope) {
     get() {
       if (capture.set) capture.set.add(name);
       if (capture.sink) capture.sink.add(name);
-      return this.__b[k];
+      // `this` is the scope the READ started from — an inner loop's row or
+      // an await branch nested in this row — and its own `__b` is THAT
+      // block, not ours. Climb to the row scope that sits on this proto.
+      let row = this;
+      while (Object.getPrototypeOf(row) !== proto) row = Object.getPrototypeOf(row);
+      return row.__b[k];
     },
     set: () => {},
   };
   add(v, 'item');
   if (iv) add(iv, 'i');
-  return Object.create(scope, desc);
+  const proto = Object.create(scope, desc);
+  return proto;
 }
 // A row scope over the shared proto. `__b` must be DEFINED (object
 // literal), never assigned — assignment would walk the chain into the
@@ -964,13 +970,22 @@ export function patchEach(el, scope) {
   // wrapped read (arr[i]) happens ONLY when identity actually changed.
   const reuse = (block, i) => {
     const raw = rawOf(rawArr[i]);
-    let force = false;
+    // The row's own inputs changed (in ANY mode — an await in the row must
+    // re-fire for its new item even in a full pass).
+    // …and so did everything nested in a row that is itself being forced:
+    // an inner row can read the OUTER loop variable.
+    let force = capture.rowForce || block.raw !== raw || (idxName && block.i !== i);
     let walk;
     if (capture.dirtyMode) {
-      force = block.raw !== raw || (idxName && block.i !== i) || !(block.live || block.ext);
+      force ||= !(block.live || block.ext);
       walk = force || (!block.live && setsIntersect(block.ext, capture.dirtyKeys));
     } else {
-      walk = !capture.dirtyItems || capture.dirtyItems.has(raw);
+      // A pure-row pass names the mutated row objects. The mutated row
+      // re-evaluates its WHOLE subtree (nested rows read it too); any other
+      // deep row still walks — it can hold the mutated object further down.
+      const hit = !capture.dirtyItems || capture.dirtyItems.has(raw);
+      force ||= hit && capture.dirtyItems;
+      walk = force || deep || hit;
     }
     if (block.raw !== raw) {
       block.raw = raw;
@@ -1012,14 +1027,14 @@ export function patchEach(el, scope) {
     const live = deep ? 0 : [];
     const block = build(i, nodes, live);
     if (live) {
-      renderClones(templateNodes, cur, nodes, block.scope, live, seeded);
+      renderClones(templateNodes, cur, nodes, block.scope, live, seeded, el);
       seeded = 1;
       if (single) block.nodes = nodes[0];
     } else {
       const prevSink = capture.sink;
       capture.sink = block.ext = new Set();
       try {
-        renderClones(templateNodes, cur, nodes, block.scope, live);
+        renderClones(templateNodes, cur, nodes, block.scope, live, 0, el);
       } finally {
         capture.sink = prevSink;
         spill(block.ext, prevSink);

@@ -81,3 +81,19 @@ if (gzip > limit) {
   process.exit(1);
 }
 console.log('✅ within budget');
+
+// The opt-in dev error overlay ships as its own on-demand file
+// (dist/overlay.js, fetched on the first reported error when
+// `devOverlay: true`). It is outside the runtime budget above — no
+// production page executes it — and is reported here so it cannot grow
+// unwatched.
+const ovRes = await build({
+  entryPoints: [join(dirname(entry), 'overlay.js')],
+  bundle: true,
+  minify: true,
+  format: 'esm',
+  write: false,
+  logLevel: 'silent',
+});
+const ovMin = Buffer.from((await minify(ovRes.outputFiles[0].text, terserOpts)).code);
+console.log(`dev overlay (on demand, not in the budget): ${(gzipSync(ovMin).length / 1024).toFixed(2)} KB gzip · ${(ovMin.length / 1024).toFixed(2)} KB min`);

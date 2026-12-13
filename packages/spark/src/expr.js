@@ -60,7 +60,13 @@ export function compileExpr(code) {
 // __scope__) makes `new Function` throw — that expression is then pinned to
 // the with-version forever. An empty key set still builds (globals-only
 // expressions like {Math.random()} get an optimizable body too).
-function buildFast(fn, keys) {
+function buildFast(fn, keys, scope) {
+  // Soundness: `keys` holds only what THIS evaluation read. An identifier in
+  // a branch that hasn't run yet would resolve to a GLOBAL in the variant
+  // below (window.name, an element id) where with() finds it on the scope —
+  // a silent wrong render. Every word the scope owns joins the keys (words
+  // inside string literals over-match: an extra dependency, never a miss).
+  for (const m of fn.__src.match(/\.?[\w$]+/g) || []) if (m[0] !== '.' && m in scope) keys.add(m);
   const names = [...keys].join(',');
   try {
     fn.__fast = new Function('__scope__',
@@ -156,7 +162,7 @@ export function runExpr(fn, code, scope) {
     } finally {
       capture.set = prev;
       if (prev) for (const k of mine) prev.add(k);
-      if (fn.__fast == null) buildFast(fn, mine);
+      if (fn.__fast == null) buildFast(fn, mine, scope);
     }
     return out;
   }

@@ -70,10 +70,17 @@ export function markStoreKind(state, kind) {
  *   const cart = useStore('cart');
  *   cart.items = [...cart.items, thing];   // every subscriber re-patches
  */
-export function store(name, initial) {
-  if (stores.has(name)) return stores.get(name).proxy;
+export function store(name, initial, auto) {
+  let entry = stores.get(name);
+  if (entry) {
+    // Auto-created empty by an earlier subscribe()/derived()/useStore():
+    // the first real store(name, initial) seeds it (and notifies) instead
+    // of having its initial state silently dropped.
+    if (entry.auto && initial) { entry.auto = 0; Object.assign(entry.proxy, initial); }
+    return entry.proxy;
+  }
 
-  const entry = { state: { ...(initial || {}) }, subscribers: new Set() };
+  entry = { state: { ...initial }, subscribers: new Set(), auto };
   markStoreKind(entry.state, 'store');
   const cache = new WeakMap();
   const notify = () => entry.subscribers.forEach((fn) => fn());
@@ -112,7 +119,7 @@ export function store(name, initial) {
  */
 // The store entry for `name`, creating an empty store when absent.
 export function storeEntry(name) {
-  if (!stores.has(name)) store(name, {});
+  if (!stores.has(name)) store(name, 0, 1);
   return stores.get(name);
 }
 
@@ -139,7 +146,7 @@ export function subscribeStore(name, componentEl, scopeRef) {
     // Route through the component's batching scheduler when available so a
     // burst of store writes collapses into a single patch. Store changes
     // aren't tracked against component-scope keys, so force a full pass.
-    if (componentEl.__sparkScheduleFull) componentEl.__sparkScheduleFull();
+    if (componentEl.__sparkScheduleFull) componentEl.__sparkScheduleFull(entry.proxy);
     else patch(componentEl, scopeRef.scope);
   };
   entry.subscribers.add(cb);

@@ -70,6 +70,7 @@ function cssMatchGroup(s, open) {
 // @page, @font-feature-values…) has a body that is NOT selectors — leave it.
 const NESTED_AT_RULES = new Set([
   'media', 'supports', 'container', 'document', '-moz-document', 'layer',
+  'starting-style',
 ]);
 
 // Split a selector list on top-level commas (commas inside (), [], or strings

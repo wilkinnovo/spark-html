@@ -76,19 +76,34 @@ let fixed = 0;
   fixed++;
 }
 
-{ // 4. Regex literal containing a quote: loud warn naming the fix, and the
-  //    NEXT line still rewrites correctly.
+{ // 4. Regex literals are scanned as literals (1.9): a quote, a brace or a
+  //    `//` inside one is regex text — not a string, a block or a comment.
+  //    No warning, and everything after still rewrites at depth 0.
   const warns = [];
   const origWarn = console.warn;
   console.warn = (...args) => warns.push(args.join(' '));
+  let el;
   try {
-    const a = analyzeScript('let re = /"/;\nlet z = 5;');
-    assert.ok(a.seedNames.includes('z'), 'declaration after the misparsed line still seeds');
+    const src = [
+      'let q = /"/;',
+      'function ext(u) {',
+      '  if (/^https?:\\/\\//.test(u)) {',
+      '    return true;',
+      '  }',
+      '  return /[/"\'{]/.test(u) || u.replace(/{/g, "(") === u;',
+      '}',
+      'let half = 10 / 2 / 1;',
+      'let sep = /[;,]/, max = 5;',
+      'let z = 5;',
+    ].join('\n');
+    const a = analyzeScript(src);
+    for (const n of ['q', 'ext', 'half', 'sep', 'max', 'z']) assert.ok(a.seedNames.includes(n), `${n} must seed`);
+    el = await mountComponent('scregr4', `<p class="z">{z}/{half}/{max}/{ext('https://x.test') ? 'ext' : 'int'}</p><script>${src}</script>`);
   } finally {
     console.warn = origWarn;
   }
-  assert.ok(warns.some((w) => w.includes('regex') && w.includes('new RegExp')),
-    'unparseable regex-with-quote must warn loudly and name the fix');
+  assert.equal(el.querySelector('.z').textContent, '5/5/5/ext');
+  assert.equal(warns.length, 0, 'regex literals must scan cleanly: ' + warns.join(' | '));
   fixed++;
 }
 

@@ -51,5 +51,13 @@ const two = await minify(res.outputFiles[0].text, terserOpts);
 await mkdir(outDir, { recursive: true });
 await writeFile(outFile, two.code);
 
+// The dev overlay ships as its own on-demand file next to the runtime
+// (reportError imports it only when devOverlay is on and an error occurs).
+const ov = await build({
+  entryPoints: [join(root, 'packages/spark/src/overlay.js')],
+  bundle: true, minify: true, format: 'esm', write: false, logLevel: 'silent',
+});
+await writeFile(join(outDir, 'overlay.js'), ov.outputFiles[0].text);
+
 const bytes = Buffer.byteLength(two.code);
 console.log(`built packages/spark/dist/spark.js — ${(bytes / 1024).toFixed(2)} KB min`);

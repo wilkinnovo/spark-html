@@ -56,9 +56,6 @@ export function pushPrerenderWait(p) {
 // full-screen panel. The overlay is OFF by default (Spark has no dev/prod
 // split): enable with mount(el, { devOverlay: true }) or a global flag.
 let devOverlay = false;
-const overlaySeen = new Set();
-const overlayErrors = [];
-let overlayEl = null;
 
 export function reportError(err, ctx = {}) {
   const msg = (err && err.message) || String(err);
@@ -68,87 +65,9 @@ export function reportError(err, ctx = {}) {
     `rt:${ctx.phase || ''}:${ctx.component || ''}:${ctx.detail || ''}:${msg}`,
     `[spark] ${ctx.phase || 'error'}${where} — ${msg}${detail}`,
   );
-  reportToOverlay(err, ctx, msg);
-}
-
-function reportToOverlay(err, ctx, msg) {
-  if (!devOverlay) return;
-  if (typeof document === 'undefined' || !document.body) return;
-  const key = `${ctx.component || ''}|${ctx.detail || ''}|${msg}`;
-  if (overlaySeen.has(key)) return;
-  overlaySeen.add(key);
-  overlayErrors.push({
-    message: msg,
-    component: ctx.component || '(unknown)',
-    phase: ctx.phase || 'error',
-    detail: ctx.detail || '',
-    stack: (err && err.stack) || '',
-  });
-  renderOverlay();
-}
-
-function renderOverlay() {
-  const make = (tag, style, text) => {
-    const el = document.createElement(tag);
-    if (style) el.setAttribute('style', style);
-    if (text != null) el.textContent = text;
-    return el;
-  };
-  if (!overlayEl) {
-    overlayEl = make(
-      'div',
-      'position:fixed;inset:0;z-index:2147483647;overflow:auto;' +
-        'background:rgba(20,2,2,.96);color:#ffd9d9;' +
-        'font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:24px',
-    );
-    // Never let Spark patch its own overlay.
-    overlayEl.setAttribute('spark-ignore', '');
-    overlayEl.setAttribute('data-spark-overlay', '');
-    document.body.appendChild(overlayEl);
-  }
-  overlayEl.innerHTML = '';
-  const head = make(
-    'div',
-    'display:flex;align-items:center;gap:12px;margin-bottom:16px;' +
-      'border-bottom:1px solid #5a1a1a;padding-bottom:12px',
-  );
-  head.appendChild(
-    make('strong', 'color:#ff6b6b;font-size:15px', `⚡ spark — ${overlayErrors.length} error(s)`),
-  );
-  const dismiss = make(
-    'button',
-    'margin-left:auto;background:#3a0d0d;color:#ffd9d9;border:1px solid #6a2020;' +
-      'border-radius:6px;padding:4px 12px;cursor:pointer;font:inherit',
-    'dismiss',
-  );
-  dismiss.addEventListener('click', dismissOverlay);
-  head.appendChild(dismiss);
-  overlayEl.appendChild(head);
-
-  for (const e of overlayErrors) {
-    const card = make('div', 'margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #3a1414');
-    card.appendChild(make('div', 'color:#ff8a8a;font-weight:700;font-size:14px', e.message));
-    card.appendChild(make('div', 'color:#e89a9a;margin:4px 0', `in component: ${e.component}  ·  ${e.phase}`));
-    if (e.detail) {
-      card.appendChild(
-        make('pre', 'margin:8px 0 0;white-space:pre-wrap;color:#ffc2c2', e.detail),
-      );
-    }
-    if (e.stack) {
-      card.appendChild(
-        make('pre', 'margin:8px 0 0;white-space:pre-wrap;color:#b98a8a;font-size:12px', e.stack),
-      );
-    }
-    overlayEl.appendChild(card);
-  }
-}
-
-function dismissOverlay() {
-  if (overlayEl && overlayEl.parentNode) overlayEl.parentNode.removeChild(overlayEl);
-  overlayEl = null;
-  overlayErrors.length = 0;
-  // Keep `overlaySeen` so the same errors don't immediately re-pop; a NEW
-  // distinct error will create a fresh overlay.
+  // The overlay is a development panel: its code loads on demand (overlay.js,
+  // next to this file) instead of riding in the bytes every visitor downloads.
+  if (devOverlay) import(new URL('overlay.js', import.meta.url)).then((m) => m.default(err, ctx, msg), () => {});
 }
 
 // ─── Expression evaluation (split to src/expr.js) ──────────────────────
@@ -221,11 +140,21 @@ injectCloak();
 // Nearest enclosing component element (the one whose scope governs `node`).
 export function closestComponent(node) {
   let n = node.parentNode;
-  while (n) {
-    if (n.hasAttribute && n.hasAttribute('name')) return n;
-    n = n.parentNode;
+  // A native name= (form, details, fieldset…) is not a component boundary.
+  while (n && !(n.hasAttribute && n.hasAttribute('name') && isSparkComponent(n))) n = n.parentNode;
+  return n || null;
+}
+
+// The component whose scope AUTHORED `node`: the enclosing component — or,
+// when the node sits in slot content that component was lent, the author of
+// that content (found through the receiving host, recursively).
+export function ownerOf(node) {
+  for (let n = node; n; n = n.parentNode) {
+    // lent itself — or a clone rendered by a lent each/if/await anchor
+    const lent = n.__sparkLent || n.__sparkManaged?.__sparkLent;
+    if (lent) return ownerOf(lent.host);
   }
-  return null;
+  return closestComponent(node);
 }
 
 // ─── Slots: project the placeholder's children into the component ─────────
@@ -234,7 +163,7 @@ export function closestComponent(node) {
 // <slot> (default) and <slot name="x"> positions, with the slot's own
 // children as fallback. Caller content keeps the PARENT's scope, so it
 // interpolates and reacts where the author wrote it — not inside the child.
-function projectSlots(host, slotted, parentHost) {
+function projectSlots(host, slotted) {
   const slots = host.querySelectorAll ? [...host.querySelectorAll('slot')] : [];
   if (!slots.length) return; // component declares no slots → content dropped
 
@@ -250,7 +179,14 @@ function projectSlots(host, slotted, parentHost) {
     }
   }
 
-  const projected = [];
+  // Caller content that now lives inside `host`. It is patched by the
+  // CALLER's walk when it reaches this host (walkNode's component boundary),
+  // in the scope that authored it — the component, a loop row, a branch.
+  // Each node points back at the list (the list at its host), which is how
+  // the component's own walk knows to leave it alone. Content already lent
+  // further up (a slot forwarded into a nested import) keeps its first owner.
+  const lent = [];
+  lent.host = host;
   for (const slot of slots) {
     const name = slot.getAttribute('name');
     const content = name ? byName.get(name) || [] : def;
@@ -258,11 +194,9 @@ function projectSlots(host, slotted, parentHost) {
     if (content.length) {
       for (const c of content) {
         if (c.removeAttribute) c.removeAttribute('slot');
-        // Tag with the parent so walkNode patches it in the parent's scope.
-        if (parentHost) c.__sparkSlotHost = parentHost;
+        if (!c.__sparkLent) { c.__sparkLent = lent; lent.push(c); }
         cursor.after(c);
         cursor = c;
-        projected.push(c);
       }
     } else {
       // Fallback content is the component's own — leave it in child scope.
@@ -273,9 +207,7 @@ function projectSlots(host, slotted, parentHost) {
     }
     slot.remove();
   }
-  if (parentHost && projected.length) {
-    (parentHost.__sparkSlotProjected ||= []).push(...projected);
-  }
+  if (lent.length) host.__sparkSlots = lent;
 }
 
 // Placeholder attributes → props (except import/class/id/data-spark-*,
@@ -294,61 +226,49 @@ function projectSlots(host, slotted, parentHost) {
 // (evalPropValue now in ./expr.js)
 
 export function buildProps(node, scope, host) {
-  const props = {};
-  let pending = false;
-  for (const attr of node.attributes) {
-    if (attr.name === 'import' || attr.name === 'name' || attr.name.startsWith('data-spark')) continue;
-    const brace = attr.value.includes('{');
-    if (brace && !scope) pending = true;
-    if (attr.name === 'class' || attr.name === 'id') {
-      host.setAttribute(attr.name, scope && brace ? interpolate(attr.value, scope) : attr.value);
+  const props = host.__sparkProps = {};
+  for (const { name, value } of node.attributes) {
+    if (name === 'import' || name === 'name' || name.startsWith('data-spark')) continue;
+    // Any {…} attribute is DYNAMIC: its template rides on the host (flat
+    // [name, tpl, …]) and is (re)evaluated by pushProps in the scope that
+    // authored the placeholder — never delivered as literal brace text.
+    if (value.includes('{')) (host.__sparkPT ||= []).push(name, value);
+    else if (name === 'class' || name === 'id') host.setAttribute(name, value);
+    else props[name] = coerce(value);
+  }
+  if (scope && host.__sparkPT) pushProps(host, scope);
+}
+
+// Evaluate a host's dynamic props against the AUTHORING scope and deliver
+// what changed. Runs at resolve time (block clones: scope known), at boot
+// (top-level placeholders), and from then on inside the authoring scope's own
+// walk (walkNode's component-boundary branch) under the usual capture gating
+// — so a row scope, a slot lender, or a wrapper element all just work.
+export function pushProps(host, scope) {
+  const pt = host.__sparkPT, props = host.__sparkProps;
+  let deep = 0;
+  for (let i = 0; i < pt.length; i += 2) {
+    const name = pt[i], tpl = pt[i + 1];
+    if (name === 'class' || name === 'id') {
+      const str = interpolate(tpl, scope);
+      if (host.getAttribute(name) !== str) host.setAttribute(name, str);
       continue;
     }
-    // A WHOLE single {expr} attribute (e.g. photo="{c.avatar}") is already
-    // fully typed by runExpr — including when it evaluates to a string, and
-    // including the empty string. It must NOT go through coerce(): coerce's
-    // `'' → true` rule exists for a genuinely bare literal attribute (e.g.
-    // `<div disabled>`, attr.value === '' with no `{}` at all) — an
-    // evaluated prop that merely happens to equal '' is not that, and
-    // silently promoting it to `true` corrupts any prop whose real value is
-    // falsy-but-defined (an empty string, 0, ""). Only a literal attribute
-    // string or a MIXED interpolation (`"{a}-{b}"`, always a real string)
-    // goes through coerce()'s "true"/"false"/number/JSON text parsing.
-    let val, wholeExpr = false;
-    if (scope && brace) {
-      const segs = parseTemplate(attr.value);
-      if (segs.length === 1 && typeof segs[0] === 'object') {
-        val = runExpr(segs[0].fn, segs[0].code, scope);
-        wholeExpr = true;
-      } else {
-        val = interpolate(attr.value, scope);
-      }
-    } else {
-      val = attr.value;
-    }
-    props[attr.name] = (!wholeExpr && typeof val === 'string') ? coerce(val) : val;
-  }
-  if (pending) host.__sparkPend = node;
-  // Capture parent-scope deps for whole-value {expr} props so they can
-  // re-evaluate reactively when the parent's state changes (M2.1).
-  if (scope) {
-    for (const attr of node.attributes) {
-      if (attr.name === 'import' || attr.name === 'name' || attr.name.startsWith('data-spark')) continue;
-      if (!attr.value.includes('{')) continue;
-      const segs = parseTemplate(attr.value);
-      if (segs.length === 1 && typeof segs[0] === 'object') {
-        const prev = capture.set;
-        const deps = new Set();
-        capture.set = deps;
-        try { segs[0].fn(scope); } catch (e) { /* eval error at mount — deps still capture whatever was read */ }
-        finally { capture.set = prev; }
-        if (deps.size) {
-          (host.__sparkReactiveProps ||= []).push({ name: attr.name, fn: segs[0].fn, code: segs[0].code, deps });
-        }
-      }
+    // A whole single {expr} keeps its real type (array/object/function, '',
+    // 0); a mixed interpolation is text and coerces like a literal attribute.
+    const segs = parseTemplate(tpl);
+    const v = segs.length === 1 && segs[0].fn ? runExpr(segs[0].fn, segs[0].code, scope) : coerce(interpolate(tpl, scope));
+    const obj = v && typeof v === 'object';
+    if (obj) deep = 1;
+    if (v !== props[name] || obj) {
+      props[name] = v;
+      host.__sparkProp?.(name, v);
     }
   }
-  return props;
+  host.__sparkPS = 1;
+  // A non-key pass (deep mutation, store, row pass) re-ran this: an object
+  // prop may have changed INSIDE, which only a full child pass can see.
+  if (deep && !capture.dirtyMode) host.__sparkScheduleFull?.();
 }
 
 // ─── Import resolution ─────────────────────────────────────────────────
@@ -392,7 +312,12 @@ async function resolveImportNode(node, scope = null) {
     // subtree WHILE IT'S STILL DETACHED and swap it in atomically — so the
     // browser never paints raw braces, a cloak, or a blank. A normal authored
     // placeholder (import only) keeps the original cloak-then-reveal path.
-    const hydrate = node.hasAttribute('name');
+    const hydrate = node.getAttribute('name') === compName;
+    // `name` marks a component's identity (and a prerendered host). Authored
+    // on a placeholder it is NOT a prop — say so instead of dropping it.
+    if (!hydrate && node.hasAttribute('name')) {
+      warnOnce(path, `[spark] Could not import name= into "${path}" — name is reserved, not a prop. Rename it.`);
+    }
 
     // Slot content: a real placeholder's children are the caller's slotted
     // content. A prerendered host's children are its own rendered output, so
@@ -411,7 +336,6 @@ async function resolveImportNode(node, scope = null) {
     } else {
       slotted = [...node.childNodes];
     }
-    const parentHost = closestComponent(node);
 
     // Build the component host. The import placeholder itself becomes
     // the host, so classes/ids on it are preserved.
@@ -425,7 +349,7 @@ async function resolveImportNode(node, scope = null) {
     // not-yet-injected styles never flash. reveal() clears this. (Hydration
     // hosts are booted before insertion, so they need no cloak.)
     if (!hydrate) host.setAttribute('data-spark-cloak', '');
-    host.__sparkProps = buildProps(node, scope, host);
+    buildProps(node, scope, host);
     host.__sparkHadSlots = slotted.length > 0; // lets dev HMR skip slotted hosts (full-reload instead)
     host.innerHTML = markup; // markup contains no <script>/<style> now
     // An eager-fetch attr holding raw {expr} hits the network as literal
@@ -453,8 +377,20 @@ async function resolveImportNode(node, scope = null) {
       host.__sparkSlotted = slotted.map((n) => (n.cloneNode ? n.cloneNode(true) : n));
     }
 
-    projectSlots(host, slotted, parentHost); // <slot> content projection
-    await resolveImports(host); // nested imports (incl. inside slots)
+    projectSlots(host, slotted); // <slot> content projection
+    // Imports inside the CALLER's slot content resolve in the caller's scope
+    // (a loop row's variables included); the component's own nested imports
+    // resolve scope-less and take their props at boot. Claim-once keeps the
+    // second sweep off the first's placeholders.
+    const inSlots = [];
+    if (scope) {
+      for (const n of slotted) {
+        if (n.nodeType === ELEMENT_NODE) {
+          for (const p of [n, ...n.querySelectorAll('[import]')]) if (p.hasAttribute('import')) inSlots.push(resolveImportNode(p, scope));
+        }
+      }
+    }
+    await Promise.all([...inSlots, resolveImports(host)]);
 
     if (hydrate) {
       // Boot the whole subtree while detached so it's fully rendered before it
@@ -468,7 +404,17 @@ async function resolveImportNode(node, scope = null) {
       reveal(host);
       nested.forEach(reveal);
     }
+    // A placeholder that was itself projected slot content stays lent: the
+    // host takes its place in the list the caller's walk patches.
+    const lent = node.__sparkLent;
+    if (lent) {
+      host.__sparkLent = lent;
+      lent[lent.indexOf(node)] = host;
+    }
     node.replaceWith(host);
+    // A flush that landed while the hydrating subtree was still detached
+    // parked itself (component.js flush) — it is connected now: run it.
+    if (hydrate) for (const n of [host, ...host.querySelectorAll('[name]')]) if (n.__sparkParked) n.__sparkSchedule();
     return host;
   } catch (e) {
     const hint = /HTTP 404/.test(e.message)
@@ -506,6 +452,9 @@ export function hydrateBlockImports(nodes, scope) {
         nodes[idx] = host;
         bootComponent(host);
         host.querySelectorAll('[name]').forEach(bootComponent);
+        // The owner re-walks the block under capture: its anchor's gate
+        // learns the new host's prop deps, and lent slot content renders.
+        scheduleRerender(host);
       });
       continue;
     }
@@ -515,6 +464,7 @@ export function hydrateBlockImports(nodes, scope) {
       const inner = [...node.querySelectorAll('[import]')];
       Promise.all(inner.map((n) => resolveImportNode(n, scope))).then(() => {
         node.querySelectorAll('[name]').forEach(bootComponent);
+        scheduleRerender(node);
       });
     }
   }
@@ -730,9 +680,7 @@ export function patch(el, scope) {
 // have to ask the owning component to re-patch explicitly — and since it's
 // not attributable to a key, force a full pass.
 function scheduleRerender(el) {
-  let n = el;
-  while (n && !n.__sparkScheduleFull) n = n.parentNode;
-  if (n) n.__sparkScheduleFull();
+  ownerOf(el)?.__sparkScheduleFull?.();
 }
 
 // ─── Declarative forms: bind:form ─────────────────────────────────────
@@ -842,7 +790,7 @@ function stampTree(clone, tpl, live) {
   clone.__sparkNamed = tpl.__sparkNamed;
   // Anchors, components, and import placeholders manage their own subtree —
   // stamping (or static-marking) them would fight that machinery.
-  if (kind || tpl.__sparkNamed || tpl.hasAttribute('import')) return false;
+  if (kind || tpl.__sparkNamed) return false;
   let a = tpl.__sparkAnalysis;
   if (!a) {
     // First stamp for this template: analyzeElement just stripped the
@@ -924,7 +872,7 @@ function buildStampRecipe(tpl) {
     } else if (n.nodeType === ELEMENT_NODE) {
       const k = kindOf(n);
       if (k === 1) { type = 4; skip = 1; }
-      else if (k || n.__sparkNamed || n.hasAttribute('import')) return 0;
+      else if (k || n.__sparkNamed) return 0;
       else {
         const a = n.__sparkAnalysis ??= analyzeElement(n);
         if (a.live) {
@@ -980,11 +928,11 @@ function stampFast(clone, r, live) {
 // Shared by the each/if/await anchors. Shallow live rows go positional
 // (stampFast): the recipe is built BEFORE the first clone, so analyzeElement
 // has already stripped handler attrs — every clone is born clean.
-export function insertClones(templateNodes, cursor, out, live) {
+export function insertClones(templateNodes, cursor, out, live, anchor) {
   for (const tpl of templateNodes) {
     const r = live && (tpl.__sparkR ??= buildStampRecipe(tpl));
     const clone = tpl.cloneNode(true);
-    clone.__sparkManaged = 1;
+    clone.__sparkManaged = anchor; // owned by this anchor (truthy; ownerOf follows it)
     if (r) stampFast(clone, r, live);
     else stampTree(clone, tpl, live);
     cursor.after(clone);
@@ -1016,7 +964,7 @@ export function insertChunk(templateNodes, cursor, host, n, mk) {
     const nodes = [], live = [];
     for (const t of templateNodes) {
       const nx = c.nextSibling;
-      c.__sparkManaged = 1;
+      c.__sparkManaged = host;
       const r = t.__sparkR ??= buildStampRecipe(t);
       if (r) stampFast(c, r, live);
       else stampTree(c, t, live);
@@ -1032,8 +980,8 @@ export function insertChunk(templateNodes, cursor, host, n, mk) {
 // Full first render of an if/each block: insert the clones, THEN walk them
 // (a nested if/else chain needs its followers present when its head first
 // runs), fire the enter hook, and resolve any [import] placeholders (async).
-export function renderClones(templateNodes, cursor, out, scope, live, fast) {
-  insertClones(templateNodes, cursor, out, live);
+export function renderClones(templateNodes, cursor, out, scope, live, fast, anchor) {
+  insertClones(templateNodes, cursor, out, live, anchor);
   // Shallow keyed rows arrive with a stamp-time recipe (live): patch those
   // nodes directly, skipping the tree descent — no anchors, components, or
   // imports can exist there (the caller guarantees it). `fast` = the anchor
@@ -1061,7 +1009,8 @@ function isStaticNode(n) {
 // Classify an element once — the attributes that shape the walk (spark-ignore,
 // each/if/else/await, name) are authoring-time constants, so later walks pay
 // one property read instead of up to seven hasAttribute() calls.
-// 0 plain · 1 spark-ignore · 3 each · 4 if · 5 else/else-if · 6 await.
+// 0 plain · 1 spark-ignore · 3 each · 4 if · 5 else/else-if · 6 await ·
+// 7 unresolved [import] placeholder.
 // (`name=` is a separate flag: whether it's a real component boundary depends
 // on isSparkComponent, which can flip at boot — see walkNode.)
 function kindOf(node) {
@@ -1073,6 +1022,7 @@ function kindOf(node) {
       : node.hasAttribute('if') ? 4
       : node.hasAttribute('else-if') || node.hasAttribute('else') ? 5
       : node.hasAttribute('await') ? 6
+      : node.hasAttribute('import') ? 7
       : 0;
     node.__sparkKind = k;
   }
@@ -1106,9 +1056,22 @@ export function walkNode(node, scope, isRoot = false) {
   // `<input name="email">`) is not a boundary, so it keeps patching against the
   // parent scope (its `bind:value`/`{…}` read the parent's state).
   if (!isRoot && node.__sparkNamed && isSparkComponent(node)) {
-    node.__sparkStatic = 1;
+    // …except for what flows IN — its dynamic props and the slot content it
+    // was lent — both evaluated here, in the scope that authored the
+    // placeholder (the component, a loop row, a branch).
+    const pt = node.__sparkPT;
+    const lent = node.__sparkSlots;
+    if (!pt && !lent) node.__sparkStatic = 1;
+    if (pt && node.__sparkScope && shouldEval(pt)) withCapture(pt, pushProps, node, scope);
+    if (lent) for (const n of lent) if (n.parentNode) walkNode(n, scope);
     return;
   }
+
+  // An unresolved [import] placeholder (cloned out of a block, resolving
+  // async): its attributes belong to the import machinery, and it must never
+  // be marked static — the host that replaces it carries live props, and a
+  // static ancestor would wall that host off from every later walk.
+  if (kind === 7) return;
 
   // each/if anchors drive dynamic structure — never marked static. In dirty
   // mode they're SKIPPED when none of the keys they depend on (the array /
@@ -1159,21 +1122,10 @@ export function walkNode(node, scope, isRoot = false) {
       allStatic = false; // dynamic structure lives here — never skip this node
       continue;
     }
-    // Slot-projected content belongs to the parent component — patch it
-    // with the parent's scope, not the component it now physically sits in.
-    if (child.__sparkSlotHost) {
-      const lender = child.__sparkSlotHost;
-      // The lender may not be booted yet, or its script may still be
-      // initializing (async JS imports) — its state isn't in scope, so
-      // evaluating now reports spurious errors against seeded `undefined`s.
-      // Skip: the lender's own first patch (finish → patchSlots) walks this
-      // content once its state exists.
-      if (!lender.__sparkScope || lender.__sparkScopePending) {
-        allStatic = false;
-        continue;
-      }
-      walkNode(child, lender.__sparkScope);
-      if (!isStaticNode(child)) allStatic = false;
+    // Slot content lent to this component belongs to the caller: the
+    // caller's walk patches it at this component's boundary (see above).
+    if (child.__sparkLent) {
+      allStatic = false;
       continue;
     }
     walkNode(child, scope);
@@ -1250,19 +1202,6 @@ function analyzeElement(el) {
   let form = null;
   let live = 0;
   const a = { plan, handlers, binds, form: null, live: 0 };
-  // An unresolved [import] placeholder's attributes are exclusively the
-  // import machinery's territory (buildProps evaluates them as typed
-  // whole-value props) — never the generic patcher's. Top-level imports
-  // never reach here (mount() resolves them into named component hosts,
-  // which walkNode's component-boundary check skips, BEFORE patch() ever
-  // walks that subtree). But an each/if-CLONED import placeholder IS
-  // walked by patch() synchronously, before hydrateBlockImports resolves
-  // it asynchronously — so without this guard, the generic `interp` op
-  // below would stringify a prop like photo="{c.avatar}" into a plain
-  // attribute (always a string, via interpolate()) BEFORE buildProps ever
-  // saw the original {expr}, permanently losing whether it was a whole
-  // typed expression (see the examples/spark-chat fix).
-  if (el.hasAttribute && el.hasAttribute('import')) return a;
   // Pre-scan: a <form bind:form> captures its onsubmit handler up front, so
   // neither the generic on-handler nor the attribute-interpolation path
   // touches it — bind:form owns the submit lifecycle. (wireElement strips it.)
@@ -1310,6 +1249,9 @@ function analyzeElement(el) {
     // reference (a name or dotted path like `add` / `theme.toggle`) is CALLED
     // with the event; anything else (`count++`, `pick='b'`, `add(5)`) is run
     // as an inline statement, with `event` in scope.
+    // `@click` is the Vue/Alpine instinct — not Spark. It was ignored in
+    // silence (a button that does nothing); name the fix instead.
+    if (name[0] === '@') warnOnce(name, `[spark] ${name}= does nothing — write on${name.slice(1)}={…}.`);
     const trimmedValue = value.trim();
     if (/^on\w+$/.test(name) && trimmedValue.startsWith('{') && trimmedValue.endsWith('}')) {
       const fnExpr = trimmedValue.slice(1, -1).trim().replace(/(?:;\s*)+$/, '');

@@ -14,6 +14,8 @@ console.log = (...args) => {
 export class TextNode {
   constructor(text) { this.nodeType = 3; this.textContent = text; this.parentNode = null; }
   cloneNode() { return new TextNode(this.textContent); }
+  get data() { return this.textContent; }
+  set data(v) { this.textContent = v; }
   remove() { if (this.parentNode) this.parentNode.removeChild(this); }
   after(node) { Element.prototype.after.call(this, node); }
   get nextSibling() {
