@@ -244,5 +244,75 @@ await test('another write to the same parent key re-evaluates again', async () =
   assert.equal(msgs[0].textContent, 'second');
 });
 
+// ── props are visible while the child's script runs (1.10) ──────────────
+// `let total = items.length` at the top of a script used to see the default:
+// props were applied after the script had run once. Every way a child can be
+// placed has to agree, an owner that is still importing included.
+component('snapkid', `<i class="snap">{total}|{label}|{seen}|{items.length}</i>
+<script>
+  export let items = [];
+  export let label = 'none';
+  export let unset;
+  let total = items.length;
+  let seen = typeof unset + ':' + props.extra;
+</script>`);
+component('snap-static', `<div import="snapkid" items="{list}" label="{name}" unset="{name}" extra="{name}"></div>
+<script> let list = [1, 2, 3]; let name = 'A'; </script>`);
+component('snap-literal', `<div import="snapkid" items='[1,2]' label="lit" unset="u" extra="e"></div>`);
+component('snap-each', `<template each="g in groups"><div import="snapkid" items="{g.items}" label="{g.n}" unset="{g.n}" extra="{g.n}"></div></template>
+<script> let groups = [{ n: 'x', items: [1] }, { n: 'y', items: [1, 2] }]; </script>`);
+component('snap-if', `<template if="on"><div import="snapkid" items="{list}" label="{name}" unset="{name}" extra="{name}"></div></template>
+<script> let list = [1, 2, 3, 4]; let name = 'I'; let on = true; </script>`);
+component('snap-async', `<div import="snapkid" items="{list}" label="{name}" unset="{name}" extra="{name}"></div>
+<script>
+  const m = await new Promise((r) => setTimeout(() => r({ v: 5 }), 10));
+  let list = [1, 2, 3, 4, m.v]; let name = 'S';
+</script>`);
+component('snap-nested', `<div import="snap-async"></div>`);
+component('snap-default', `<div import="snapkid"></div>`);
+component('snap-private', `<div import="privkid" secret="{v}" open="{v}"></div><script> let v = 'passed'; </script>`);
+component('privkid', `<i class="priv">{secret}|{open}|{copy}</i>
+<script>
+  let secret = 'private';
+  export let open = 'default';
+  let copy = secret + '/' + open;
+</script>`);
+const snaps = async (name) => {
+  body.innerHTML = `<div import="${name}"></div>`;
+  await mount(body);
+  await new Promise((r) => setTimeout(r, 60));
+  return [...body.querySelectorAll('.snap, .priv')].map((e) => e.textContent).join(' ');
+};
+await test('a script sees its props: placeholder beside state', async () => {
+  assert.equal(await snaps('snap-static'), '3|A|string:A|3');
+});
+await test('a script sees its props: literal attributes', async () => {
+  assert.equal(await snaps('snap-literal'), '2|lit|string:e|2');
+});
+await test('a script sees its props: inside an each row', async () => {
+  assert.equal(await snaps('snap-each'), '1|x|string:x|1 2|y|string:y|2');
+});
+await test('a script sees its props: inside an if block', async () => {
+  assert.equal(await snaps('snap-if'), '4|I|string:I|4');
+});
+await test('a script sees its props: an owner whose script is still awaiting', async () => {
+  assert.equal(await snaps('snap-async'), '5|S|string:S|5');
+});
+await test('a script sees its props: under an awaiting owner, one level down', async () => {
+  assert.equal(await snaps('snap-nested'), '5|S|string:S|5');
+});
+await test('no prop passed: the defaults stand', async () => {
+  assert.equal(await snaps('snap-default'), '0|none|undefined:undefined|0');
+});
+await test('a private let is still never set by a prop, during the script or after', async () => {
+  assert.equal(await snaps('snap-private'), 'private|passed|private/passed');
+});
+await test('the prop still updates after boot (and the snapshot, by design, does not)', async () => {
+  await snaps('snap-static');
+  body.querySelector('[name="snap-static"]').__sparkScope.list = [1];
+  await tick(); await tick();
+  assert.equal(body.querySelector('.snap').textContent, '3|A|string:A|1');
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

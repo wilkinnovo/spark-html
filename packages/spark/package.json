@@ -1,6 +1,6 @@
 {
   "name": "spark-html",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "description": "Get your spark back. HTML that reacts!.",
   "homepage": "https://spark-html.dev",
   "type": "module",

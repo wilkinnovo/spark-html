@@ -16,7 +16,7 @@ virtual DOM and no build step.
 </style>
 ```
 
-The runtime is 17.83 kB gzipped and has no dependencies.
+The runtime is 17.90 kB gzipped and has no dependencies.
 
 ---
 
@@ -158,7 +158,7 @@ Attributes on the import placeholder become component props:
 
 Numbers, `true`, `false`, `null` and JSON are converted for you. Anything else stays a string. Variables declared with a plain `let` are private.
 
-Props update when their source changes. `total="{cart.total}"` passes the value with its type, and `label="Item {n}"` passes a string that's rebuilt when `n` changes. This works wherever the placeholder is: inside another element, a loop row (`todo="{t}"`), an `if` block or a slot. `props` holds everything that was passed. Don't use `name` as a prop; it's the component's identity. Props are applied after the script has run once, so derive values from them with `$:`.
+Props update when their source changes. `total="{cart.total}"` passes the value with its type, and `label="Item {n}"` passes a string that's rebuilt when `n` changes. This works wherever the placeholder is: inside another element, a loop row (`todo="{t}"`), an `if` block or a slot. `props` holds everything that was passed. Don't use `name` as a prop; it's the component's identity. A script sees the values that were passed (since 1.10). It runs once, so to follow a prop as it changes, derive from it with `$:`.
 
 ### Stores
 
