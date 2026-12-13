@@ -33,3 +33,37 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # The corpus and the relocation gate again, in Firefox and in WebKit.
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright ${{ matrix.browser }}
+        run: bunx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run the corpus and the relocation gate in ${{ matrix.browser }}
+        run: bun run e2e
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: playwright-report/
+          retention-days: 7
