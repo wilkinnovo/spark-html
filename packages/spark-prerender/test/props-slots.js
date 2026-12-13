@@ -38,6 +38,33 @@ await test('output stashes original slot content in a <template data-spark-slots
     'slot template present');
 });
 
+await test('a string prop that looks like a number/boolean/null stays a string (serializeProp ↔ coerce)', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'spark-prerender-19-'));
+  mkdirSync(join(dir, 'components'));
+  // JSON-quoted attributes are the documented way to pass such a string.
+  writeFileSync(join(dir, 'index.html'), `<!doctype html><html><body><div import="components/tag" zip='"02134"' code='"1e3"' flag='"true"' plain="hello"></div></body></html>`);
+  writeFileSync(join(dir, 'components', 'tag.html'), '<p class="t">{zip}:{typeof zip}</p>\n<script>\n  export let zip = "";\n  export let code = "";\n  export let flag = "";\n  export let plain = "";\n</script>');
+  const html = await prerender(join(dir, 'index.html'));
+  assert.ok(html.includes('02134:string'), 'prerendered as a string');
+  // The client core's coerce(), verbatim — what the baked attributes go through on hydration.
+  const coerce = (v) => {
+    if (v === '∅') return '';
+    if (v === '' || v === 'true') return true;
+    if (v === 'false') return false;
+    if (v === 'null') return null;
+    if (!isNaN(Number(v))) return Number(v);
+    try { return JSON.parse(v); } catch { /* keep */ }
+    return v;
+  };
+  const attr = (name) => (html.match(new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)')`)) || []).slice(1).find((x) => x !== undefined).replace(/&quot;/g, '"');
+  assert.equal(coerce(attr('zip')), '02134', 'zip comes back as the string it was (it hydrated as the number 2134)');
+  assert.equal(coerce(attr('code')), '1e3');
+  assert.equal(coerce(attr('flag')), 'true');
+  assert.equal(attr('plain'), 'hello', 'an ordinary string is still written as-is');
+});
+
 await test('client mount() over the output keeps props + slots (no loss)', async () => {
   const shim = await import('../../spark/test/dom-shim.js');
   const { body } = shim;

@@ -134,6 +134,25 @@ export function clientComponent({ html, analysis, plan, tables, colsByTable, key
       }
       return;
     }
+    // No-JS forms: the client half of render.js's compile. redirect="…" and
+    // flash="…" on a form posting to /api/* become hidden _redirect / _flash
+    // fields (appended last, as on the server) and the attributes never
+    // reach the browser. Without this a HYDRATED page lost both: the server
+    // rendered the fields, then the client component replaced the form.
+    if (tag === 'form' && (node.hasAttribute('redirect') || node.hasAttribute('flash'))) {
+      const isApi = (node.getAttribute('action') || '').startsWith('/api/');
+      for (const [attr, field] of [['redirect', '_redirect'], ['flash', '_flash']]) {
+        if (!node.hasAttribute(attr)) continue;
+        if (isApi) {
+          const input = document.createElement('input');
+          input.setAttribute('type', 'hidden');
+          input.setAttribute('name', field);
+          input.setAttribute('value', node.getAttribute(attr));
+          node.appendChild(input);
+        }
+        node.removeAttribute(attr);
+      }
+    }
     if (loopVar && node.attributes) {
       for (const attr of [...node.attributes]) {
         const v = String(attr.value || '').trim();

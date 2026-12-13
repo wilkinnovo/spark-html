@@ -89,7 +89,7 @@
 <input class="bound" bind:value="inputVal">
 <p class="bound-echo">{inputVal}</p>
 
-<div import="components/child" label="{'relocated-' + counter}"></div>
+<div import="components/child" label="{'relocated-' + counter}" zip="{'02134'}"></div>
 
 <template await="stats"><p class="await-pending">loading</p>
   <template then><p class="await-done">total: {await.total}</p></template>

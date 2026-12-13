@@ -2510,5 +2510,72 @@ await test('jobs get the live automation: writes broadcast (hookless) and never 
   } finally { await s.stop(true); }
 });
 
+// ── 1.9: relocation fixes ──────────────────────────────────────────────
+await test('1.9 props: a string prop stays a string through a kept host (serializeProp ↔ coerce)', async () => {
+  const { renderFragment } = await import('../src/render.js');
+  // The client core's coerce(), verbatim — what a kept host's attributes go through on boot.
+  const coerce = (v) => {
+    if (v === '∅') return '';
+    if (v === '' || v === 'true') return true;
+    if (v === 'false') return false;
+    if (v === 'null') return null;
+    if (!isNaN(Number(v))) return Number(v);
+    try { return JSON.parse(v); } catch { /* keep */ }
+    return v;
+  };
+  const values = { a: '02134', b: 'null', c: 'true', d: 'false', e: '1e3', f: ' ', g: '[1]', h: '"q"', i: 'plain text', j: '', k: 36, l: true, m: null, n: [1, 2] };
+  const attrs = Object.keys(values).map((k) => `${k}="{v.${k}}"`).join(' ');
+  const out = await renderFragment(`<div import="/components/card" ${attrs}></div>`, { v: values },
+    { keepImports: true, loadComponent: async () => '<p>card</p>' });
+  const host = parseHTML('<!doctype html><html><body>' + out + '</body></html>').document.querySelector('[import]');
+  assert.ok(host, 'the host is kept for the client');
+  for (const [k, v] of Object.entries(values)) {
+    assert.deepEqual(coerce(host.getAttribute(k)), v, `prop ${k} (${JSON.stringify(v)}) round-trips with its type`);
+  }
+  assert.equal(host.getAttribute('i'), 'plain text', 'an ordinary string is still written as-is');
+});
+
+await test('1.9 server-run page scripts: functions reach the template; errors name the fix', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'spark-ssr-19-'));
+  mkdirSync(join(dir, 'pages'));
+  const P = {
+    'fn.html': `<script>\n  const n = 2;\n  function fmt(x) { return '#' + x; }\n</script>\n<p id="o">{fmt(n)}</p>`,
+    'nestedfn.html': `<script>\n  const ys = [1, 2].map((x) => {\n    function inner(v) { return v + 1; }\n    return inner(x);\n  });\n</script>\n<p id="o">{ys.join(',')}</p>`,
+    'nested.html': `<script>\n  const xs = [1, 2, 3].map((x) => {\n    let doubled = x * 2;\n    return doubled;\n  });\n</script>\n<p id="o">{xs.join(',')}</p>`,
+    'imp.html': `<script>\n  import { join } from 'node:path';\n  const p = join('a', 'b');\n</script>\n<p id="o">{p}</p>`,
+    'form.html': `<button onclick="{inc}">{n}</button>\n<form action="/api/notes" method="post" redirect="/thanks" flash="Saved {n}"><input name="text"></form>\n<script>\n  let n = 0;\n  function inc() { n++; }\n</script>`,
+  };
+  for (const [f, src] of Object.entries(P)) writeFileSync(join(dir, 'pages', f), src);
+  const logs = [];
+  const ow = console.warn, oe = console.error;
+  console.warn = (...a) => logs.push(a.join(' ')); console.error = (...a) => logs.push(a.join(' '));
+  const s = await serve({ root: dir, port: 0, quiet: false, watch: false });
+  const get = async (path) => { const r = await fetch(`http://localhost:${s.port}${path}`); return { status: r.status, html: await r.text() }; };
+  const out = (html) => (html.match(/<p id="o">([\s\S]*?)<\/p>/) || [])[1];
+  try {
+    assert.equal(out((await get('/fn')).html), '#2', 'a top-level function is visible to the template (it rendered empty, silently)');
+    assert.equal(out((await get('/nestedfn')).html), '2,3', 'a nested line-leading function does not break the script');
+
+    logs.length = 0;
+    await get('/nested');
+    assert.ok(logs.some((l) => /doubled is not defined/.test(l) && /declared inside a block/.test(l) && /top level/.test(l)),
+      'the nested-let warning names the fix: ' + logs.join(' | '));
+
+    logs.length = 0;
+    const imp = await get('/imp');
+    assert.equal(imp.status, 500, 'a page script that cannot compile is still a loud 500');
+    assert.ok(logs.some((l) => /runs its <script> on the server/.test(l) && /await import/.test(l)),
+      'the compile error names the fix: ' + logs.join(' | '));
+
+    const client = (await get('/__spark/page/form')).html;
+    assert.ok(/name="_redirect"[^>]*value="\/thanks"|value="\/thanks"[^>]*name="_redirect"/.test(client), 'hydrated form keeps redirect as a hidden field');
+    assert.ok(/name="_flash"/.test(client) && client.includes('Saved {n}'), 'hydrated form keeps flash (interpolated client-side)');
+    assert.ok(!/<form[^>]*\s(redirect|flash)=/.test(client), 'the attributes themselves never ship');
+  } finally {
+    console.warn = ow; console.error = oe;
+    await s.stop(true);
+  }
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

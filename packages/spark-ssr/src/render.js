@@ -539,12 +539,22 @@ function defaultAwaitError(failed, ctx) {
 // not '' — once serialized, '' is indistinguishable from a bare attribute
 // (<div import x> also reads x as ''), and coerce() treats a bare attribute
 // as boolean true, not an empty string.
+// A string the client's coerce() would read back as something else
+// ("02134" → 2134, "null" → null, "true" → true, "[1]" → an array) is
+// written JSON-quoted instead: coerce() ends in JSON.parse, so it comes back
+// as the same string. Client-only, a `zip="{user.zip}"` prop always stayed a
+// string — the server-rendered path used to disagree (relocation).
+function retyped(v) {
+  if (v === '∅' || v === 'true' || v === 'false' || v === 'null' || !isNaN(Number(v))) return true;
+  try { JSON.parse(v); return true; } catch { return false; }
+}
+
 function serializeProp(v) {
   if (v === true) return '';
   if (v === false) return 'false';
   if (v === null || v === undefined) return 'null';
   if (v === '') return '∅';
-  if (typeof v === 'string') return v;
+  if (typeof v === 'string') return retyped(v) ? JSON.stringify(v) : v;
   if (typeof v === 'number') return String(v);
   return JSON.stringify(v);
 }

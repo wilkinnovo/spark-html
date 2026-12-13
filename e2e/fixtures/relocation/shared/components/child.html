@@ -1,4 +1,8 @@
 <script>
   export let label = '';
+  // A string that LOOKS like a number: it must reach the component as a
+  // string in every mode (server-rendered hosts used to re-type it to 2134).
+  export let zip = '';
 </script>
 <p class="child">child: {label}</p>
+<p class="zip">zip: {zip} ({typeof zip})</p>

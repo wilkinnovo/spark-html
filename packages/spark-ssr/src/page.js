@@ -26,6 +26,12 @@ export function makePage(app) {
 
   const namesOf = (code) =>
     [...String(code).matchAll(/^\s*(?:let|const|var)\s+([a-zA-Z_$][\w$]*)/gm)].map((m) => m[1]);
+  // Top-level functions reach the template too (they silently rendered
+  // empty). Same line-anchored scanner, so a NESTED function at a line start
+  // is over-matched — returned through a typeof guard, it is just undefined
+  // instead of a ReferenceError that discards the whole script.
+  const fnNamesOf = (code) =>
+    [...String(code).matchAll(/^\s*(?:async\s+)?function\s+([a-zA-Z_$][\w$]*)/gm)].map((m) => m[1]);
 
   // Compiled once per parsed page (§3): pd is the mtime-invalidated cache
   // entry, so hanging the AsyncFunction off it recompiles exactly when the
@@ -33,11 +39,26 @@ export function makePage(app) {
   async function runPageScript(pd, req) {
     if (!pd.scriptFn) {
       const names = namesOf(pd.code);
-      pd.scriptFn = new AsyncFunction('req', 'db', 'fetch', 'mail', pd.code + '\n;return { ' + names.join(', ') + ' };');
+      const fns = fnNamesOf(pd.code).map((n) => `${n}: typeof ${n} === 'function' ? ${n} : undefined`);
+      try {
+        pd.scriptFn = new AsyncFunction('req', 'db', 'fetch', 'mail', pd.code + '\n;return { ' + [...names, ...fns].join(', ') + ' };');
+      } catch (e) {
+        // Name the fix, not the parser's complaint ("Unexpected token '{'").
+        throw new Error(`page <script> does not compile on the server (${e.message}). A page with no handler and no bind: runs its <script> on the server as a plain function, where a static \`import\` and \`useStore\` do not exist — use \`const { x } = await import('…')\`, or give the page a handler/bind: so it hydrates and the script runs in the browser.`);
+      }
     }
     try { return await pd.scriptFn(req, db, app.makeAppFetch(req), app.mail); }
     catch (e) {
-      if (!quiet) console.warn(`[spark-ssr] page <script> threw: ${e.message}`);
+      if (!quiet) {
+        // Every let/const/var that STARTS A LINE is returned to the template
+        // (a line scanner, by design). One declared inside a block is not in
+        // scope at the return — say so, instead of only "x is not defined".
+        const m = e instanceof ReferenceError && /^(\S+) is not defined/.exec(e.message);
+        const hint = m && namesOf(pd.code).includes(m[1])
+          ? ` — \`${m[1]}\` is declared inside a block, and every let/const/var that starts a line is returned to the template. Declare it at the top level, or inline the expression.`
+          : '';
+        console.warn(`[spark-ssr] page <script> threw: ${e.message}${hint}`);
+      }
       if (live) e.__sparkPageScript = true;
       return {};
     }
