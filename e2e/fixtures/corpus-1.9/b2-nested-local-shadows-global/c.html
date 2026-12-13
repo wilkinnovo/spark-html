@@ -1,0 +1,9 @@
+<p id="out">{where}</p>
+<script>
+  function pickCity() {
+    const location = 'Hollywood, FL';      // local to this helper
+    return location;
+  }
+  let where = 'unset';
+  try { where = location.pathname; } catch (e) { where = 'threw: ' + e.message; }
+</script>

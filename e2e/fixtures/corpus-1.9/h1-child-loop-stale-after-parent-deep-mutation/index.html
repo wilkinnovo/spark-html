@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><title>h1-child-loop-stale-after-parent-deep-mutation</title></head><body>
+<div id="app"><div import="parent"></div></div>
+<script type="module">
+import * as S from '/spark.js';
+const { mount, store, derived, subscribe } = S;
+const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const $ = (s) => document.querySelector(s);
+const txt = (s) => { const e = $(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
+window.__r = {};
+const r = window.__r;
+try {
+
+await mount('#app'); await tick(60);
+const rows = () => [...document.querySelectorAll('.row')].map((n) => n.textContent);
+r.before = { parent: txt('#own'), child: rows() };
+$('#b').click(); await tick(60);
+r.after = { parent: txt('#own'), child: rows() };
+r.expected = { parent: 'done', child: ['a:open', 'b:done'] };
+
+} catch (e) { r.threw = String(e && e.stack || e); }
+window.__done = true;
+</script></body></html>

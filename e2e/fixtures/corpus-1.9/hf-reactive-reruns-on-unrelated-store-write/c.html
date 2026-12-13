@@ -1,0 +1,9 @@
+<p id="out">{runs}</p>
+<script>
+  const prefs = useStore('prefs');
+  let query = 'abc';
+  let runs = 0;
+  let effectCalls = 0;
+  window.__calls = () => effectCalls;
+  $: { effectCalls++; void query; }     // stands in for: $: results = search(query) / $: fetchSomething(query)
+</script>

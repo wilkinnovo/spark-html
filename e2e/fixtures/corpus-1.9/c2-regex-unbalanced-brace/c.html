@@ -1,0 +1,7 @@
+<p id="out">{count}</p>
+<button id="b" onclick="{inc}">+</button>
+<script>
+  const open = (s) => s.replace(/{/g, '(');
+  let count = 0;
+  function inc() { count++; }
+</script>

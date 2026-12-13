@@ -1,4 +1,4 @@
-<button class="toggle" @click="theme.toggle()">theme: {theme.resolved}</button>
+<button class="toggle" onclick="{theme.toggle()}">theme: {theme.resolved}</button>
 
 <script>
   const theme = useStore('theme');   // { mode, resolved, toggle, set }

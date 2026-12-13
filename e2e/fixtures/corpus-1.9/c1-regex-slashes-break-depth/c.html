@@ -1,0 +1,12 @@
+<p id="out">{count}</p>
+<button id="b" onclick="{inc}">+</button>
+<script>
+  function isExternal(u) {
+    if (/^https?:\/\//.test(u)) {
+      return true;
+    }
+    return false;
+  }
+  let count = 0;
+  function inc() { count++; }
+</script>

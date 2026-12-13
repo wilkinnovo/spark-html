@@ -1,0 +1,8 @@
+<p class="p">{tag}:{n}</p>
+<div import="kid" label="{'L-' + n}" big="{n > 5}"></div>
+<button class="inc" onclick="{inc}">+</button>
+<script>
+  import { tag } from '/hy-hydrate-slow-parent-child-prop/slow.js';
+  let n = 1;
+  function inc() { n += 10; }
+</script>

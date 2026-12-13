@@ -1,0 +1,13 @@
+<button id="b" onclick="{toggle}">toggle</button>
+<template each="g in groups" key="g.id">
+  <section><h3>{g.name}</h3>
+    <template each="t in g.todos" key="t.id"><span class="row">{t.title}:{t.done ? 'done' : 'open'}</span></template>
+  </section>
+</template>
+<script>
+  let groups = [
+    { id: 1, name: 'G1', todos: [{ id: 11, title: 'a', done: false }, { id: 12, title: 'b', done: false }] },
+    { id: 2, name: 'G2', todos: [{ id: 21, title: 'c', done: false }] },
+  ];
+  function toggle() { groups[0].todos[1].done = true; }
+</script>

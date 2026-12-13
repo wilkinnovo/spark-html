@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>hd-store-initial-swallowed</title></head><body>
+<div id="app"><div import="c"></div></div>
+<script type="module">
+import * as S from '/spark.js';
+const { mount, store, derived, subscribe } = S;
+const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const $ = (s) => document.querySelector(s);
+const txt = (s) => { const e = $(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
+window.__r = {};
+const r = window.__r;
+try {
+
+const seen = [];
+subscribe('cart', () => seen.push('notified'));          // e.g. a persistence/logging hook registered first
+derived('cartCount', ['cart'], (c) => ({ n: (c.items || []).length }));
+const cart = store('cart', { items: ['x', 'y'] });       // the app's real initial state
+r.itemsAfterStore = cart.items === undefined ? 'undefined' : cart.items.length;
+await mount('#app'); await tick(60);
+r.rendered = txt('#out');
+r.expected = { itemsAfterStore: 2, rendered: '2' };
+
+} catch (e) { r.threw = String(e && e.stack || e); }
+window.__done = true;
+</script></body></html>

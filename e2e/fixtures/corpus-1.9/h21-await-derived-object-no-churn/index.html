@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><title>h21-await-derived-object-no-churn</title></head><body>
+<div id="app"><div import="c"></div></div>
+<script type="module">
+import * as S from '/spark.js';
+const { mount, store, derived, subscribe } = S;
+const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const $ = (s) => document.querySelector(s);
+const txt = (s) => { const e = $(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
+window.__r = {};
+const r = window.__r;
+try {
+
+await mount('#app'); await tick(200);
+r.afterMount = { text: txt('#out'), calls: window.__calls() };
+$('#b').click(); await tick(200);
+r.afterWrite = { text: txt('#out'), calls: window.__calls() };
+r.expected = { afterMount: { text: 'got a', calls: 1 }, afterWrite: { text: 'got b', calls: 2 } };
+
+} catch (e) { r.threw = String(e && e.stack || e); }
+window.__done = true;
+</script></body></html>

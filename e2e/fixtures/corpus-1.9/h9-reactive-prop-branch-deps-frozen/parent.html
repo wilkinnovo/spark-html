@@ -1,0 +1,8 @@
+<button id="flip" onclick="{flip}">flip</button>
+<button id="setb" onclick="{setB}">setB</button>
+<div import="child" v="{useA ? a : b}"></div>
+<script>
+  let useA = true, a = 'A1', b = 'B1';
+  function flip() { useA = false; }
+  function setB() { b = 'B2'; }
+</script>

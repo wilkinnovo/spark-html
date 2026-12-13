@@ -1,0 +1,11 @@
+<button id="shift" onclick="{shift}">shift</button>
+<button id="rep" onclick="{rep}">replace</button>
+<ul id="pos"><template each="id in ids"><li><template await="load(id)"><i>…</i><template then><b class="p">{await}</b></template></template></li></template></ul>
+<ul id="keyed"><template each="u in users" key="u.id"><li><template await="load(u.name)"><i>…</i><template then><b class="k">{await}</b></template></template></li></template></ul>
+<script>
+  let ids = [1, 2, 3];
+  let users = [{ id: 1, name: 'ann' }, { id: 2, name: 'bob' }];
+  const load = (x) => Promise.resolve('got ' + x);
+  function shift() { ids = ids.slice(1); }
+  function rep() { users = users.map((u) => u.id === 2 ? { ...u, name: 'BOB' } : u); }
+</script>

@@ -1,0 +1,11 @@
+<p id="seen">{seenAtScriptTime}</p>
+<p id="derived">{firstId}</p>
+<p id="len">{items.length}</p>
+<script>
+  export let items = [];
+  export let count = 0;
+  // what did the script see when it ran?
+  let seenAtScriptTime = typeof items + ':' + JSON.stringify(items) + ' / ' + typeof count + ':' + JSON.stringify(count);
+  let firstId = 'n/a';
+  try { firstId = items.map((t) => t.id)[0]; } catch (e) { firstId = 'threw: ' + e.message; }
+</script>

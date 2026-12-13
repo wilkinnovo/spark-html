@@ -1,0 +1,6 @@
+<p id="out">{bump()}</p>
+<script>
+  let n = 0;
+  function bump() { n = n + 1; return n; }
+  window.__n = () => n;
+</script>

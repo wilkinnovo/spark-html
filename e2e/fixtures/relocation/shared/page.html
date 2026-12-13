@@ -68,7 +68,7 @@
 <h1>Relocation fixture</h1>
 
 <p class="count" :data-count="counter">count: {counter} · doubled: {doubled} · fn: {double(counter)} · store: {shared.clicks}/{relocView.label}</p>
-<button class="inc" @click="inc()">+1</button>
+<button class="inc" onclick="{inc}">+1</button>
 
 <template if="show">
   <p class="shown">visible</p>
@@ -76,15 +76,15 @@
 <template else>
   <p class="hidden-branch">hidden</p>
 </template>
-<button class="toggle" @click="toggle()">toggle</button>
+<button class="toggle" onclick="{toggle}">toggle</button>
 
 <ul class="list">
   <template each="item in items" key="item.id">
     <li class="item">{item.name}</li>
   </template>
 </ul>
-<button class="add" @click="addItem()">add</button>
-<button class="remove" @click="removeFirst()">remove</button>
+<button class="add" onclick="{addItem}">add</button>
+<button class="remove" onclick="{removeFirst}">remove</button>
 
 <input class="bound" bind:value="inputVal">
 <p class="bound-echo">{inputVal}</p>

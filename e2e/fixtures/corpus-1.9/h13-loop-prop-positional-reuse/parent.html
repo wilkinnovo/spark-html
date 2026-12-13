@@ -1,0 +1,6 @@
+<button id="b" onclick="{shift}">shift</button>
+<ul><template each="t in todos"><li><div import="item" label="{t}"></div></li></template></ul>
+<script>
+  let todos = ['a', 'b', 'c'];
+  function shift() { todos = todos.slice(1); }
+</script>

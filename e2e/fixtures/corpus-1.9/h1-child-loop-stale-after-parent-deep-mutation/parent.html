@@ -1,0 +1,7 @@
+<button id="b" onclick="{toggle}">toggle</button>
+<p id="own">{todos[1].done ? 'done' : 'open'}</p>
+<div import="list" items="{todos}"></div>
+<script>
+  let todos = [{ id: 1, title: 'a', done: false }, { id: 2, title: 'b', done: false }];
+  function toggle() { todos[1].done = !todos[1].done; }
+</script>

@@ -1,0 +1,9 @@
+<button id="b" onclick="{next}">next</button>
+<template await="load(opts)"><p id="out">loading</p><template then><p id="out">{await}</p></template></template>
+<script>
+  let q = 'a';
+  window.__n = 0; window.__calls = () => window.__n;
+  $: opts = { q };
+  function load(o) { window.__n++; return Promise.resolve('got ' + o.q); }
+  function next() { q = 'b'; }
+</script>

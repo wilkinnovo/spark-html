@@ -1,0 +1,13 @@
+<button id="b" onclick="{next}">next</button>
+<template await="load(page)">
+  <p id="out">loading</p>
+  <template then><p id="out">page {await}</p></template>
+</template>
+<ul><template each="x in rows" key="x.id"><li>{x.id}:{x.sel}</li></template></ul>
+<script>
+  let page = 1;
+  let rows = [{ id: 1, sel: false }];
+  let cfg = { nested: { n: 0 } };
+  const load = (p) => Promise.resolve(p);
+  function next() { page = page + 1; cfg.nested.n++; }   // key write + nested mutation, same tick
+</script>

@@ -1,0 +1,7 @@
+<button id="b" onclick="{poke}">poke</button>
+<template each="t in todos" key="t.id"><div import="item" class="host" todo="{t}" label="{t.title}"></div></template>
+<script>
+  let todos = [{ id: 1, title: 'a' }, { id: 2, title: 'b' }];
+  let cfg = { nested: { n: 0 } };
+  function poke() { cfg.nested.n++; }          // unrelated nested mutation → full pass
+</script>

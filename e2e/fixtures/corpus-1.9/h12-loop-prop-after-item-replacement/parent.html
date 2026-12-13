@@ -1,0 +1,6 @@
+<button id="b" onclick="{rename}">rename</button>
+<ul><template each="t in todos" key="t.id"><li><div import="item" todo="{t}" label="{t.title}"></div></li></template></ul>
+<script>
+  let todos = [{ id: 1, title: 'a' }, { id: 2, title: 'b' }];
+  function rename() { todos = todos.map((t) => t.id === 2 ? { ...t, title: 'B!' } : t); }
+</script>

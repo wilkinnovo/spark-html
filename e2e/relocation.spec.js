@@ -110,4 +110,10 @@ test('relocation: client / ssr / prerender converge on identical post-interactio
   }
   expect(snapshots.ssr, 'ssr vs client').toBe(snapshots.client);
   expect(snapshots.prerender, 'prerender vs client').toBe(snapshots.client);
+  // Absolute anchors. The three-way comparison alone passes when all three
+  // modes are equally inert — which they were while the fixture wired its
+  // buttons with `@click` (not Spark syntax): no handler ever ran.
+  for (const anchor of ['count: 2 · doubled: 4', 'hidden', 'item-3', 'child: relocated-2']) {
+    expect(snapshots.client, `post-interaction DOM contains "${anchor}"`).toContain(anchor);
+  }
 });

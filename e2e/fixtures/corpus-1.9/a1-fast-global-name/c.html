@@ -1,0 +1,9 @@
+<p id="out">{loading ? 'Loading' : name}</p>
+<p id="ctl">{loading ? 'Loading' : fullName}</p>
+<button id="b" onclick="{done}">go</button>
+<script>
+  let loading = true;
+  let name = 'Ada';
+  let fullName = 'Ada Lovelace';
+  function done() { loading = false; }
+</script>

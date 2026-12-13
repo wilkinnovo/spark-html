@@ -1,0 +1,10 @@
+<button id="b" onclick="{pick(event)}">pick</button>
+<p id="out">{picked}</p>
+<script>
+  let picked = 'none';
+  function pick(e) { picked = e ? e.type : 'undefined event'; }
+  function track() {
+    const event = { kind: 'analytics' };   // a true local, never touches component state
+    return event;
+  }
+</script>

@@ -1,0 +1,6 @@
+<p id="out">{status}</p>
+<script>
+  let status = 'idle';
+  function setup() { return 'ready'; }
+  (async () => { status = await Promise.resolve(setup()); })();
+</script>

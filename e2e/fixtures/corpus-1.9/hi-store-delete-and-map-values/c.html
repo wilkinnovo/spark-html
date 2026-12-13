@@ -1,0 +1,7 @@
+<p id="k">{'draft' in s ? 'has draft' : 'no draft'}</p><p id="m">{m.get('a').n}</p>
+<button id="b" onclick="{bump}">bump</button>
+<script>
+  const s = useStore('s');
+  let m = new Map([['a', { n: 1 }]]);
+  function bump() { m.get('a').n++; }
+</script>

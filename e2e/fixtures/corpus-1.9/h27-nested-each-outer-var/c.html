@@ -1,0 +1,9 @@
+<template each="g in groups" key="g.id"><template each="t in g.todos" key="t.id"><span class="row">{g.name}/{t.title}/{g.todos.length}</span></template></template>
+<hr>
+<template each="g in groups"><ul><template each="t in g.todos"><li class="row2">{g.name}/{t.title}</li></template></ul></template>
+<script>
+  let groups = [
+    { id: 1, name: 'G1', todos: [{ id: 11, title: 'a' }, { id: 12, title: 'b' }] },
+    { id: 2, name: 'G2', todos: [{ id: 21, title: 'c' }] },
+  ];
+</script>

@@ -1,0 +1,7 @@
+<p id="out" :title="error && status">{error && status}</p>
+<button id="b" onclick="{fail}">fail</button>
+<script>
+  let error = null;
+  let status = 'HTTP 500';
+  function fail() { error = true; }
+</script>

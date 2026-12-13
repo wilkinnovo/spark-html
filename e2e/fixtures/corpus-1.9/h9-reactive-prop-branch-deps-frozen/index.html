@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><title>h9-reactive-prop-branch-deps-frozen</title></head><body>
+<div id="app"><div import="parent"></div></div>
+<script type="module">
+import * as S from '/spark.js';
+const { mount, store, derived, subscribe } = S;
+const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const $ = (s) => document.querySelector(s);
+const txt = (s) => { const e = $(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
+window.__r = {};
+const r = window.__r;
+try {
+
+await mount('#app'); await tick(60);
+r.t0 = txt('#out');
+$('#flip').click(); await tick(60);
+r.t1 = txt('#out');
+$('#setb').click(); await tick(60);
+r.t2 = txt('#out');
+r.expected = ['A1', 'B1', 'B2'];
+
+} catch (e) { r.threw = String(e && e.stack || e); }
+window.__done = true;
+</script></body></html>

@@ -632,6 +632,14 @@ async function runScenario(rng, seed, id) {
 // ── Main ────────────────────────────────────────────────────────────────
 const NUM = parseInt(process.argv[2] || '500', 10);
 const SEED = parseInt(process.argv[3] || '42', 10);
+// Any [spark] warning/error during the run fails it. The oracle below only
+// compares a patched render with a fresh one, so a scenario whose script
+// never ran used to "converge" (both sides empty) and pass.
+const sparkLogs = [];
+for (const k of ['warn', 'error']) {
+  const orig = console[k];
+  console[k] = (...a) => { const line = a.join(' '); if (line.includes('[spark]')) sparkLogs.push(line); orig(...a); };
+}
 const CDIR = join(__dir, 'fuzz-corpus');
 let passed = 0, failed = 0, cpass = 0, ctotal = 0;
 
@@ -673,4 +681,8 @@ for (let i = 0; i < NUM; i++) {
 }
 
 console.log(`\n${passed} passed, ${failed} failed (${NUM} scenarios, ${ctotal} corpus)`);
+if (sparkLogs.length) {
+  console.log(`\n❌ ${sparkLogs.length} [spark] warning/error line(s) logged during the run — first: ${sparkLogs[0]}`);
+  process.exit(1);
+}
 process.exit(failed ? 1 : 0);

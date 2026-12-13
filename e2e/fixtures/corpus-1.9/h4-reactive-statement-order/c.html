@@ -1,0 +1,11 @@
+<p id="out">{total}</p>
+<button id="b" onclick="{bump}">bump</button>
+<button id="deep" onclick="{deep}">deep</button>
+<script>
+  let subtotal = 100;
+  let cfg = { nested: { rate: 0.1 } };
+  $: total = subtotal + tax;
+  $: tax = subtotal * cfg.nested.rate;
+  function bump() { subtotal = 200; }
+  function deep() { cfg.nested.rate = 0.5; }
+</script>

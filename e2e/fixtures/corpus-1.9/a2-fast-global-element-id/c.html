@@ -1,0 +1,8 @@
+<input id="email" bind:value="email">
+<p id="out">{sent ? email : 'not sent'}</p>
+<button id="b" onclick="{send}">send</button>
+<script>
+  let email = 'ada@example.com';
+  let sent = false;
+  function send() { sent = true; }
+</script>

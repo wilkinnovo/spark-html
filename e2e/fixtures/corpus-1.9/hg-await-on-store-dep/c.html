@@ -1,0 +1,8 @@
+<template await="load(route.id)">
+  <p id="out">loading</p>
+  <template then><p id="out">item {await}</p></template>
+</template>
+<script>
+  const route = useStore('route');
+  const load = (id) => Promise.resolve(id);
+</script>

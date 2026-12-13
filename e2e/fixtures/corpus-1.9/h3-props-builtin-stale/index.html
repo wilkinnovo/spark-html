@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><title>h3-props-builtin-stale</title></head><body>
+<div id="app"><div import="parent"></div></div>
+<script type="module">
+import * as S from '/spark.js';
+const { mount, store, derived, subscribe } = S;
+const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const $ = (s) => document.querySelector(s);
+const txt = (s) => { const e = $(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
+window.__r = {};
+const r = window.__r;
+try {
+
+await mount('#app'); await tick(60);
+r.before = { key: txt('#key'), builtin: txt('#builtin') };
+$('#b').click(); await tick(60);
+r.after = { key: txt('#key'), builtin: txt('#builtin') };
+r.expected = { key: '2', builtin: '2' };
+
+} catch (e) { r.threw = String(e && e.stack || e); }
+window.__done = true;
+</script></body></html>

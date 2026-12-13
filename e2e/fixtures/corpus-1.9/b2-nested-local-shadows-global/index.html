@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><title>b2-nested-local-shadows-global</title></head><body>
+<div id="app"><div import="c"></div></div>
+<script type="module">
+import * as S from '/spark.js';
+const { mount, store, derived, subscribe } = S;
+const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const $ = (s) => document.querySelector(s);
+const txt = (s) => { const e = $(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
+window.__r = {};
+const r = window.__r;
+try {
+
+await mount('#app'); await tick();
+r.after = txt('#out'); r.expected = location.pathname;
+
+} catch (e) { r.threw = String(e && e.stack || e); }
+window.__done = true;
+</script></body></html>

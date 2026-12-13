@@ -1,0 +1,8 @@
+<p class="n">{n}</p>
+<button class="a" @click="inc()">at-call</button>
+<button class="a2" @click="{inc}">at-brace</button>
+<button class="b" onclick="{inc}">on</button>
+<script>
+  let n = 0;
+  function inc() { n++; }
+</script>

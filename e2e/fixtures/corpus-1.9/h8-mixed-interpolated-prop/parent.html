@@ -1,0 +1,7 @@
+<button id="b" onclick="{inc}">inc</button>
+<div import="child" id="mixed" v="Item {n}"></div>
+<div import="child" id="whole" v="{'Item ' + n}"></div>
+<script>
+  let n = 1;
+  function inc() { n++; }
+</script>

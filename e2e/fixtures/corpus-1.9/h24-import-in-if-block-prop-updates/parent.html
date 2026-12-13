@@ -1,0 +1,7 @@
+<button id="show" onclick="{show}">show</button><button id="inc" onclick="{inc}">inc</button>
+<template if="on"><div import="leaf" v="{n}"></div></template>
+<script>
+  let on = false, n = 1;
+  function show() { on = true; }
+  function inc() { n++; }
+</script>

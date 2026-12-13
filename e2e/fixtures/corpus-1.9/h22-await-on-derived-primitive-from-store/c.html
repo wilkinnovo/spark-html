@@ -1,0 +1,7 @@
+<template await="load(id)"><p id="out">loading</p><template then><p id="out">item {await}</p></template></template>
+<script>
+  const route = useStore('route');
+  window.__n = 0; window.__calls = () => window.__n;
+  $: id = route.id;
+  function load(x) { window.__n++; return Promise.resolve(x); }
+</script>

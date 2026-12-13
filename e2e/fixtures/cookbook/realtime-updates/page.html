@@ -2,7 +2,7 @@
 
 <p :hidden="prices.status !== 'open'">● live</p>
 <h1>BTC {prices.data?.btc ?? '…'}</h1>
-<button @click="prices.send({ subscribe: 'btc' })">Subscribe</button>
+<button onclick="{prices.send({ subscribe: 'btc' })}">Subscribe</button>
 
 <script>
   const prices = useStore('prices');
