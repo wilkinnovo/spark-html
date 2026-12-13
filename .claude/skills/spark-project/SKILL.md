@@ -381,7 +381,13 @@ earned). Purely additive to existing inference (§7, pinned by a golden test).
 Next step = §5 item 1 (declarative rate limits, independently shippable). The
 doc's STATUS line is the live ledger.
 
-**spark-ssr CURRENT: 1.4.0** (2026-07-15): `_layout.css` pairs like page css —
+**spark-ssr CURRENT: 1.4.1** (2026-12-13, released with core 1.9.0): a string
+prop that the client's coerce() would re-type is serialized JSON-quoted
+(`serializeProp`; spark-prerender 1.0.1 carries the same fix), top-level
+functions of a server-run page script reach the template (typeof-guarded), a
+page script that does not compile on the server gets a 500 that names the
+fix, and a hydrated page keeps `<form redirect= flash=>`.
+Previously **1.4.0** (2026-07-15): `_layout.css` pairs like page css —
 every `_layout.css` on a page's layout chain is linked (outermost first, page
 css last so the page wins ties). Found in the San-App redesign: layout css was
 silently ignored (shell() only paired `page.key + '.css'`), so `_layout.css`
@@ -395,7 +401,21 @@ liveDb `writeEvent` classifies CTE-led (`WITH … INSERT/UPDATE/DELETE`) and
 comment-led writes (the 1.3.1 feature reviewed 2026-07-15: design sound —
 per-request coalescing, finally-flush, opt-in gating, spread-safe handles —
 these two classifier gaps were the only real findings). 1.3.3 = upload EXIF
-orientation. **spark-html core CURRENT: 1.8.2** (2026-07-15, three fixes):
+orientation. **spark-html core CURRENT: 1.9.0** (2026-12-13, PR #3, tag at
+`a691d87`): convergence — no new feature, syntax or API. Of 43 defects the
+audit reproduced on 1.8.2, 38 are fixed, 4 are documented limits and 1 is a
+warning plus a docs fix; props/slots follow one rule; the dev overlay is the
+on-demand `dist/overlay.js`; gzip 18,223/18,432. Released with it and
+registry-verified (every published file identical to `a691d87`): spark-ssr
+1.4.1, spark-prerender 1.0.1, language-server 1.5.0, devtools 1.2.0
+(spark-html-bun 1.1.1 went out first, from `49f3077`). NO definitive windowed
+run was made for 1.9.0 — it shipped on the PR checks (e2e, test, bench), so
+perf claims stay the 1.8.0 definitive. Lessons: pitfalls.md "1.9
+convergence"; release post: website blog `1-9-0-what-you-write-is-what-renders`.
+Open, website only, older than 1.9: a blog post hard-loaded by its URL does
+not hydrate (relative imports resolve under `/blog/`); the site needs
+`<base href="/">` or absolute import paths.
+Previously **1.8.2** (2026-07-15, three fixes):
 (1) BOOL_ATTRS presence-toggle for falsy non-booleans in runElementPlan
 (`disabled|checked|selected|readonly|required|multiple|hidden|open` — the
 SSR render.js list must match); (2) resolveImportNode blanks brace-bearing
