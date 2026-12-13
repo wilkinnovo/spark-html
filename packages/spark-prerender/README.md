@@ -201,7 +201,9 @@ Honest limitations:
   batch gets its own isolated runtime instance (no cross-page store leakage).
   The prerenderer still calls `mount()` afterward — safe and idempotent.
 - **Hydration is supported.** Prerendered HTML carries `import` paths and props
-  as attributes (`makeHydratable()`). On the client, `mount()` adopts the
+  as attributes (`makeHydratable()`). A string prop that looks like a number,
+  boolean or `null` is written JSON-quoted, so it hydrates as the same string
+  (as of 1.0.1 — `"02134"` used to come back as the number `2134`). On the client, `mount()` adopts the
   prerendered DOM in place — it boots each component while detached and swaps
   atomically, so the user never sees a blank or raw braces. The router also
   adopts prerendered route outlets without flashing.

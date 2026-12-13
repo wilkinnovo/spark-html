@@ -123,6 +123,9 @@ navigate('/about');                 // navigate programmatically
 </script>
 ```
 
+Feed it straight into an `await` block and the block re-runs on navigation
+(spark-html 1.9+): `<template await="loadPost(post)" then="p">…</template>`.
+
 Precedence: **exact → dynamic → catch-all**. Navigating between two matches of
 the same dynamic route (`/blog/1` → `/blog/2`) re-mounts the route with the new
 params.

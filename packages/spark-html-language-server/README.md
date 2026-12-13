@@ -19,6 +19,14 @@ Language server (LSP) for [Spark](https://github.com/wilkinnovo/spark-html) sing
     (`me-name`, `meName`) — it can't reach the child's `{expr}` as written
     (HTML lowercases attribute names on parse; a hyphen isn't valid inside
     a bare identifier)
+  - any `@event` attribute (`@click`, `@submit`) — not Spark syntax, the
+    runtime ignores it; the fix is `on<event>={…}`
+  - `each` on a non-`<template>` element — wrap the repeated markup in
+    `<template each="…">`
+  - `name=` on an import placeholder — reserved (the component's identity),
+    never a prop
+  - a top-level `let`/`const` computed from a prop (information) — props
+    arrive after the script runs, so it sees the default; use `$:`
 - **Go-to-definition** — jump from `<div import="components/card">` to
   `card.html`, and from any `{symbol}` to its `let` / `function` / `$:` /
   `export let` declaration.

@@ -22,7 +22,7 @@
   <!-- ── left column ─────────────────────────────────────────────── -->
   <!-- wordmark -->
   <text x="56" y="72" font-size="17" font-weight="700" fill="#ffffff" letter-spacing="6">
-    <tspan fill="#ffd24a">⚡</tspan> SPARK <tspan fill="#ffd24a" letter-spacing="2">1.8</tspan>
+    <tspan fill="#ffd24a">⚡</tspan> SPARK <tspan fill="#ffd24a" letter-spacing="2">1.9</tspan>
   </text>
 
   <!-- headline -->
@@ -48,7 +48,7 @@
     <rect x="178" y="272" width="88" height="32" rx="8" fill="#0b0b0b" stroke="#1c1c1c"/>
     <text x="222" y="293" text-anchor="middle"><tspan fill="#ffd24a">0</tspan><tspan fill="#888888"> deps</tspan></text>
     <rect x="276" y="272" width="120" height="32" rx="8" fill="#0b0b0b" stroke="#1c1c1c"/>
-    <text x="336" y="293" text-anchor="middle"><tspan fill="#ffd24a">21</tspan><tspan fill="#888888"> packages</tspan></text>
+    <text x="336" y="293" text-anchor="middle"><tspan fill="#ffd24a">22</tspan><tspan fill="#888888"> packages</tspan></text>
     <rect x="406" y="272" width="112" height="32" rx="8" fill="#0b0b0b" stroke="#1c1c1c"/>
     <text x="462" y="293" text-anchor="middle"><tspan fill="#ffd24a">MIT</tspan><tspan fill="#888888"> license</tspan></text>
   </g>

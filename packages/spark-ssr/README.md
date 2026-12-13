@@ -171,7 +171,8 @@ The auto-CRUD endpoints answer a browser like a browser:
 
 A plain form post that succeeds 303s back to the referrer (or the form's
 `redirect="…"`); the page re-renders with fresh data. **The app works with
-JavaScript disabled.** Login and logout are forms too:
+JavaScript disabled.** `redirect` and `flash` survive on pages that hydrate
+too (as of 1.4.1 — a hydrated form used to lose both). Login and logout are forms too:
 
 ```html
 <form action="/api/users?auth" method="post">

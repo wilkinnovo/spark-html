@@ -143,20 +143,22 @@ Standard `import` statements work at the top of a component's `<script>` — Spa
 Attributes on the import placeholder become component props:
 
 ```html
-<div import="components/profile" name="Ada Lovelace" age="36" admin></div>
+<div import="components/profile" user="Ada Lovelace" age="36" admin></div>
 ```
 
 ```html
 <!-- components/profile.html -->
-<h2>{name}{admin ? ' (admin)' : ''}, {age}</h2>
+<h2>{user}{admin ? ' (admin)' : ''}, {age}</h2>
 <script>
-  export let name = 'Anonymous';
+  export let user = 'Anonymous';
   export let age = 0;
   export let admin = false;
 </script>
 ```
 
 Numbers, `true`/`false`/`null`, and JSON are coerced automatically; everything else stays a string. Plain `let` variables are private.
+
+Props are reactive: a whole-value `total="{cart.total}"` keeps its type, mixed text like `label="Item {n}"` re-interpolates, and both update wherever the placeholder sits — inside a wrapper, a loop row (`todo="{t}"`), an `if` block or another component's slot. `props` is the live object of everything passed. `name` is reserved on a placeholder (it is the component's identity), and props arrive after the script has run once — derive from them with `$:`.
 
 ### Stores
 
@@ -239,6 +241,8 @@ Opt into a full-screen **error overlay** for development:
 mount(document.body, { devOverlay: true });
 // or set globalThis.__SPARK_DEV_OVERLAY__ before mount
 ```
+
+The overlay is not part of the runtime: it is `dist/overlay.js`, fetched from next to `spark.js` the first time an error is reported with the overlay on. If you serve `spark.js` alone from a custom location, copy `overlay.js` beside it — without it the console message still appears.
 
 ---
 
@@ -328,7 +332,10 @@ on a reused dev port. Zero config; exits non-zero when something needs a look.
 - **Only top-level declarations become component state** — `let`/`const` inside a function body are true block-scoped locals (as of 0.28), and destructuring (`let {a} = obj`) stays local everywhere.
 - **Class instances / `Date`** — not deeply reactive (intentional). Reassign the variable to trigger an update. Plain objects, arrays, `Map`, and `Set` are all tracked.
 - **Loops reconcile by index by default** — add `key="…"` for identity-stable reordering (keeps focus, preserves element state).
-- **The script rewriter is a scanner, not a parser** — it is string- and comment-aware (code-shaped text inside string literals stays byte-intact, as of 0.30), with one documented unparseable construct: a regex literal containing a quote character. That case warns loudly and names the fix (move the regex to an imported `.js` module).
+- **The script rewriter is a scanner, not a parser** — it is string-, comment-, template- and regex-literal-aware (code-shaped text inside them stays byte-intact; regex literals as of 1.9). Top-level functions stay real declarations — they hoist, as in JS — and a top-level `await` works with or without an `import`. One residual: a regex written directly after a `)` (`if (x) /re/.test(y)`) is read as a division, so a quote or brace inside *that* regex can still confuse the scan — put the regex in a variable.
+- **`name` is reserved on an import placeholder** — it is the component's identity attribute, not a prop; Spark warns if you pass one. Call the prop something else.
+- **Props arrive after the script runs** — a component's `<script>` runs once with the declared defaults, then the passed values are applied. Derive from props with `$:` (`$: total = items.length`), not a plain `let`.
+- **`@event` is not Spark syntax** — `@click="…"` does nothing (Spark warns). Handlers are `onclick={…}`.
 - **CSP** — the runtime uses `new Function` for expressions and event handlers, so a strict Content Security Policy needs `unsafe-eval`. For integrity of what you _load_, [`spark-html-sri`](https://www.npmjs.com/package/spark-html-sri) hashes and verifies assets and URL-imported components.
 - **`import.meta`** — not available inside component scripts (imports are replayed as dynamic `import()`). Bare specifiers need an import map when running without a bundler.
 
