@@ -401,7 +401,17 @@ liveDb `writeEvent` classifies CTE-led (`WITH … INSERT/UPDATE/DELETE`) and
 comment-led writes (the 1.3.1 feature reviewed 2026-07-15: design sound —
 per-request coalescing, finally-flush, opt-in gating, spread-safe handles —
 these two classifier gaps were the only real findings). 1.3.3 = upload EXIF
-orientation. **spark-html core CURRENT: 1.9.0** (2026-12-13, PR #3, tag at
+orientation. **spark-html core CURRENT: 1.9.1** (2026-12-13, `1827ee2`; published by
+running publish-npm.yml by hand on main — there is NO `v1.9.1` tag unless the
+owner pushes one, and pushing it re-runs a publish that fails on "version
+exists"): same-day fix of two 1.9.0 regressions. (1) A placeholder no
+component authored reads its `{…}` attributes as values again — 1.9.0 never
+delivered them, so server-rendered object props hydrated to nothing (the
+generated SSR blog's post cards). (2) A child's render before its owner has
+pushed props is provisional and reports nothing — 1.9.0 logged "x is not
+defined" for script-less children on hydrated interactive pages. gzip
+18,263/18,432. spark-ssr / spark-prerender needed no release.
+**1.9.0** (2026-12-13, PR #3, tag at
 `a691d87`): convergence — no new feature, syntax or API. Of 43 defects the
 audit reproduced on 1.8.2, 38 are fixed, 4 are documented limits and 1 is a
 warning plus a docs fix; props/slots follow one rule; the dev overlay is the
@@ -409,8 +419,12 @@ on-demand `dist/overlay.js`; gzip 18,223/18,432. Released with it and
 registry-verified (every published file identical to `a691d87`): spark-ssr
 1.4.1, spark-prerender 1.0.1, language-server 1.5.0, devtools 1.2.0
 (spark-html-bun 1.1.1 went out first, from `49f3077`). NO definitive windowed
-run was made for 1.9.0 — it shipped on the PR checks (e2e, test, bench), so
-perf claims stay the 1.8.0 definitive. Lessons: pitfalls.md "1.9
+run was made for 1.9.0, so perf claims stay the 1.8.0 definitive. The PR
+check named `bench` is the spark-ssr floor gate, NOT client speed. The client
+gate (speed-gate.yml: CI runner, count=8, xvfb) was run by hand on 1.9.0
+after the release: CPU geomean 1.190× (the 1.8.2 nightly of 2026-12-05:
+1.198×), first-paint 1.550× (1.786×), GATE PASS — one sample each, so "no
+change" on CPU and nothing claimable on first paint. Lessons: pitfalls.md "1.9
 convergence"; release post: website blog `1-9-0-what-you-write-is-what-renders`.
 Open, website only, older than 1.9: a blog post hard-loaded by its URL does
 not hydrate (relative imports resolve under `/blog/`); the site needs
