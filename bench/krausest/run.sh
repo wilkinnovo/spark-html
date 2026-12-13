@@ -27,6 +27,19 @@ while [ $# -gt 0 ]; do case "$1" in
   *) echo "unknown arg: $1"; exit 1;;
 esac; done
 
+# The browser must exist before anything is cloned or built. Without it the
+# harness "runs" every benchmark in 3 ms, prints two thousand lines of
+# "Browser was not found", and never reaches the table.
+if [ ! -x "$CHROME" ]; then
+  echo "FATAL: no browser at CHROME=$CHROME" >&2
+  echo "  The ledger browser is snap Chromium:   sudo snap install chromium" >&2
+  echo "  Or name another Chromium-based build:  CHROME=/path/to/chrome $0 ..." >&2
+  for c in chromium chromium-browser google-chrome google-chrome-stable; do
+    p=$(command -v "$c" 2>/dev/null) && echo "  found on this machine: $p" >&2 || true
+  done
+  exit 1
+fi
+
 # 0. work clone at the pinned commit (one-time)
 if [ ! -d "$JFB/.git" ]; then
   git clone --depth 1 https://github.com/krausest/js-framework-benchmark "$JFB"
