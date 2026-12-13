@@ -67,7 +67,16 @@ export function reportError(err, ctx = {}) {
   );
   // The overlay is a development panel: its code loads on demand (overlay.js,
   // next to this file) instead of riding in the bytes every visitor downloads.
-  if (devOverlay) import(new URL('overlay.js', import.meta.url)).then((m) => m.default(err, ctx, msg), () => {});
+  if (devOverlay) {
+    // Next to this file in every first-party layout (dist/, the dev servers'
+    // /@modules/spark-html/, a production build's assets/modules/…). A CDN
+    // that REBUILDS the package (esm.sh serves this bundle from
+    // /<pkg>@<v>/es2022/) has no sibling there — the package's own
+    // dist/overlay.js one level up is the fallback.
+    const show = (m) => m.default(err, ctx, msg);
+    const at = (p) => import(new URL(p, import.meta.url));
+    at('overlay.js').then(show, () => at('../dist/overlay.js').then(show, () => {}));
+  }
 }
 
 // ─── Expression evaluation (split to src/expr.js) ──────────────────────

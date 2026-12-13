@@ -438,9 +438,13 @@ The lessons that must not be relearned:
   broke SSR hydration of a child prop — only the relocation gate caught it.
   Corpus case: `hy-hydrate-slow-parent-child-prop`.
 - **The dev overlay is `dist/overlay.js`, loaded on demand** — that is what
-  funded 1.9 (-698 B). It resolves next to `spark.js`. NOT yet verified on
-  esm.sh (path-rewriting CDN): check before releasing; worst case is
-  console-only there.
+  funded 1.9 (-698 B). It resolves next to `spark.js`, with a fallback to
+  `../dist/overlay.js` for CDNs that REBUILD the package: esm.sh serves the
+  bundle from `/<pkg>@<v>/es2022/`, where the sibling is a 404 but
+  `/<pkg>@<v>/dist/overlay.js` exists (verified with 1.9.0-rc.1; corpus case
+  `ov-dev-overlay-cdn-layout`). Opens for things that THROW (handler, script,
+  `$:`); a broken template `{expr}` only warns. `mount(target, options)` —
+  options are the SECOND argument.
 - **Top-level functions are real declarations named `f$`** with `f=f$;`
   hoisted to the top of the script — so they hoist and never fuse with the
   next statement. `f$` shows in stack traces by design.

@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><title>ov-dev-overlay-cdn-layout</title></head><body>
+<div id="app"><div import="c"></div></div>
+<script type="module">
+import * as S from '/cdn/pkg/es2022/spark.js';
+const { mount, store, derived, subscribe } = S;
+const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const $ = (s) => document.querySelector(s);
+const txt = (s) => { const e = $(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
+window.__r = {};
+const r = window.__r;
+try {
+
+await mount('#app', { devOverlay: true }); await tick(60);
+r.overlayBefore = document.querySelectorAll('[data-spark-overlay]').length;
+$('#b').click(); await tick(300);
+const ov = document.querySelector('[data-spark-overlay]');
+r.overlayAfter = ov ? { shown: true, namesError: ov.textContent.includes('handler kaboom'), namesComponent: ov.textContent.includes('in component: c') } : { shown: false };
+r.requests = performance.getEntriesByType('resource').map((e) => e.name.replace(location.origin, '')).filter((n) => n.endsWith('.js'));
+r.expected = { overlayBefore: 0, overlayAfter: { shown: true, namesError: true, namesComponent: true } };
+
+} catch (e) { r.threw = String(e && e.stack || e); }
+window.__done = true;
+</script></body></html>

@@ -16,7 +16,7 @@ no build step — for people who love hand-writing their web apps.
 </style>
 ```
 
-**17.77 kB gzipped**.
+**17.80 kB gzipped**.
 
 ---
 
@@ -242,7 +242,7 @@ mount(document.body, { devOverlay: true });
 // or set globalThis.__SPARK_DEV_OVERLAY__ before mount
 ```
 
-The overlay is not part of the runtime: it is `dist/overlay.js`, fetched from next to `spark.js` the first time an error is reported with the overlay on. If you serve `spark.js` alone from a custom location, copy `overlay.js` beside it — without it the console message still appears.
+The overlay is not part of the runtime: it is `dist/overlay.js`, fetched from next to `spark.js` the first time an error is reported with the overlay on. CDNs that rebuild the package (esm.sh) are handled. If you serve `spark.js` alone from a custom location, copy `overlay.js` beside it — without it the console message still appears.
 
 ---
 
@@ -347,7 +347,7 @@ their web apps. Add only what you use.
 
 | Package                                                                                  | What it does                                                                                                                                     |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`spark-html`](https://www.npmjs.com/package/spark-html)                                 | The runtime — components, reactivity, stores, forms, scoped styles. 17.77 kB gzip, 0 deps.                                                       |
+| [`spark-html`](https://www.npmjs.com/package/spark-html)                                 | The runtime — components, reactivity, stores, forms, scoped styles. 17.80 kB gzip, 0 deps.                                                       |
 | [`spark-html-bun`](https://www.npmjs.com/package/spark-html-bun)                         | Dev server, bundler & preview on Bun — scoped HMR, no-build dev, post-build pipeline.                                                            |
 | [`spark-html-router`](https://www.npmjs.com/package/spark-html-router)                   | `<template route>` routing — nested routes/layouts, `route.query`, active links.                                                                 |
 | [`spark-html-theme`](https://www.npmjs.com/package/spark-html-theme)                     | Dark/light/system theming in one line — persisted, no flash.                                                                                     |

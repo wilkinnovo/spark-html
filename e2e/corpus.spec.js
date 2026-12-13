@@ -54,6 +54,10 @@ const judge = {
 // 1.9 turns the docs' own `name="Ada Lovelace"` Props example from a silent
 // drop into a named warning (`name` is the component identity attribute).
 judge['hp-docs-props-example-name-attr'] = (g, e, logs) => /name is reserved/.test(logs);
+// The dev overlay must also load when the bundle is served from a rebuilt-CDN
+// layout (verified against esm.sh with 1.9.0-rc.1: es2022/overlay.js is a
+// 404 there, dist/overlay.js exists).
+judge['ov-dev-overlay-cdn-layout'] = judge['ov-dev-overlay'];
 
 // Documented limits (docs → Limits). These are asserted to STILL FAIL, so the
 // day one of them starts passing nobody misses it: delete its Limits row and
@@ -73,6 +77,10 @@ test.beforeAll(async () => {
   server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0]);
     if (bundles[url]) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(bundles[url]); }
+    // The layout of a CDN that rebuilds the package (esm.sh): the bundle under
+    // /<pkg>/es2022/, NO overlay beside it, the package's own file at /<pkg>/dist/.
+    if (url === '/cdn/pkg/es2022/spark.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(bundles['/spark.js']); }
+    if (url === '/cdn/pkg/dist/overlay.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(bundles['/overlay.js']); }
     let file = join(CASES, url);
     if (!file.startsWith(CASES)) { res.writeHead(403); return res.end(); }
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
