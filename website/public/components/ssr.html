@@ -85,7 +85,7 @@ bun spark-ssr</pre>
     <table>
       <tr><th>Where</th><th>How</th><th>Scope</th></tr>
       <tr><td>Per page</td><td><code>&lt;spark-ssr table="todos" api /&gt;</code></td><td>that page is API-only; no <code>spark.json</code> at all</td></tr>
-      <tr><td>CLI</td><td><code>spark-ssr start --api</code></td><td>whole app, for one run</td></tr>
+      <tr><td>CLI</td><td><code>spark-ssr start --api</code></td><td>whole app, for one run; add <code>--html</code> to serve the pages too</td></tr>
       <tr><td>Config</td><td><code>"api": true</code> in spark.json</td><td>whole-app default</td></tr>
     </table>
     <p>From there you can turn HTML back on. <code>"html": true</code> (or <code>"api": "hybrid"</code>) serves pages and the JSON API from the same server, and <code>&lt;spark-ssr render /&gt;</code> on one page serves HTML for just that page (say, a login screen in an otherwise headless backend). <code>api</code> and <code>render</code> are opposites: one turns a page's HTML off, the other turns it back on.</p>
@@ -100,7 +100,7 @@ bun spark-ssr</pre>
     <h3>In the template</h3>
     <p>Since the API is declared in HTML, a route's limit goes on the same block that declares it, as one more attribute:</p>
     <pre spark-ignore>&lt;spark-ssr table="comments" api rate="10/1m" rate-key="ip" /&gt;</pre>
-    <p><code>rate="&lt;max&gt;/&lt;window&gt;"</code> (windows: <code>s</code>/<code>m</code>/<code>h</code>/<code>d</code>); optional <code>rate-key</code> is <code>ip</code> (default), <code>session</code>, <code>ip+path</code>, or <code>header:X-Api-Key</code>.</p>
+    <p><code>rate="&lt;max&gt;/&lt;window&gt;"</code> (windows: <code>s</code>/<code>m</code>/<code>h</code>/<code>d</code>); optional <code>rate-key</code> is <code>ip</code> (default), <code>session</code>, <code>ip+path</code>, or <code>header:X-Api-Key</code>. An inline <code>rate=</code> works on its own, with no <code>rateLimit</code> in spark.json, and limits only the routes of its block. (Before 1.5.0 it was ignored unless spark.json also set <code>rateLimit</code>, and the CLI rejected <code>--api</code>.)</p>
 
     <h3>For the whole app: spark.json</h3>
     <p><code>"rateLimit": true</code> sets a reasonable default (120 per minute per IP). An object lets you tune it, and the most specific setting wins:</p>
@@ -112,6 +112,19 @@ bun spark-ssr</pre>
     "routes":  { "POST /api/login": { "max": 5, "window": "5m" } }
 } }</pre>
     <p>Order, from most to least specific (each level takes unset fields from the next one, and <code>false</code> means no limit): exact <code>routes</code>, inline <code>rate=</code>, <code>tables[t].methods[m]</code>, <code>tables[t]</code>, <code>roles[role]</code>, <code>methods[m]</code>, then the global default. Going over the limit returns <code>429</code> with a <code>Retry-After</code> header and a JSON body that says how long to wait. The limiter keeps its counts in memory per process, so with several instances each one has its own limits (for a shared limiter, use a <code>middleware.html</code> hook).</p>
+
+    <h2 id="openapi">OpenAPI and a typed client</h2>
+    <p>Two documents are generated from the routes and the tables your templates declare, in dev and in production:</p>
+    <ul>
+      <li><code>/__spark/openapi.json</code>: an OpenAPI 3.1 description. Each table becomes two schemas under <code>components</code>: the stored row (<code>Todo</code>, with <code>id</code> and <code>created_at</code>) and what a write accepts (<code>TodoInput</code>). The generated routes refer to them: a list returns <code>Todo[]</code>, an insert takes <code>TodoInput</code> and answers <code>201</code> with the row, and validation failures are <code>422</code>.</li>
+      <li><code>/__spark/client.ts</code>: <code>createClient()</code> with one method per route, plus the same types. A method returns the <code>fetch</code> response with a typed <code>json()</code>.</li>
+    </ul>
+    <pre spark-ignore>import { createClient } from './client';   // saved from /__spark/client.ts
+
+const api = createClient('https://api.myapp.com');
+const todos = await (await api.getApiTodos()).json();   // typed as Todo[]
+await api.postApiTodos({ title: 'Write docs' });</pre>
+    <p>Column types come from the template (a number input is a <code>number</code>, a checkbox is <code>0</code>/<code>1</code>), and every column may be <code>null</code>. Endpoints you write yourself in <code>api/</code> are listed with open request and response shapes. The schemas were added in 1.5.0; this surface is still experimental and may change in a minor release.</p>
 
     <h2 id="routing">Routing &amp; layouts</h2>
     <p>Files are routes: <code>pages/index.html</code> is <code>/</code> and <code>pages/blog/[slug].html</code> is <code>/blog/:slug</code>, and <code>:slug</code> can be used in queries. <code>pages/_layout.html</code> wraps every page in its folder, and layouts in subfolders nest. A layout is a component, and <code>&lt;slot&gt;</code> is where the page goes. Variables from a layout's <code>&lt;spark-ssr&gt;</code> blocks can be used in every page it wraps.</p>

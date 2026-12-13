@@ -2,7 +2,7 @@
   "name": "spark-html",
   "version": "1.9.1",
   "description": "Get your spark back. HTML that reacts!.",
-  "homepage": "https://wilkinnovo.github.io/spark-html",
+  "homepage": "https://spark-html.dev",
   "type": "module",
   "main": "./dist/spark.js",
   "types": "./src/index.d.ts",

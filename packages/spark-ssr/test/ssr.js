@@ -2204,6 +2204,19 @@ await test('OpenAPI + typed client (T4.10): /__spark/openapi.json and /__spark/c
     assert.ok(client.includes('export function createClient'), 'client exports createClient');
     assert.ok(/getApiTodos\s*\(/.test(client), 'a generated method per route');
     assert.ok(client.includes('patchApiTodosById'), 'path-param route → By<Param> method');
+
+    // The inferred schema reaches both documents.
+    const todo = doc.components.schemas.Todo;
+    assert.ok(todo && todo.properties.title && todo.properties.id.type === 'integer', 'components carry the inferred row');
+    assert.ok(doc.components.schemas.TodoInput.properties.title && !doc.components.schemas.TodoInput.properties.id, 'the input type has the writable columns only');
+    assert.equal(doc.paths['/api/todos'].get.responses[200].content['application/json'].schema.items.$ref, '#/components/schemas/Todo', 'list returns Todo[]');
+    assert.ok(doc.paths['/api/todos'].post.responses[201] && !doc.paths['/api/todos'].post.responses[200], 'an insert is documented as 201');
+    assert.equal(doc.paths['/api/todos'].post.requestBody.content['application/json'].schema.$ref, '#/components/schemas/TodoInput', 'insert body is TodoInput');
+    const made = await fetch(`${B}/api/todos`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'a' }) });
+    assert.equal(made.status, 201, 'and the server does answer 201');
+    assert.ok(/export type Todo = \{ id: number; title\?: string \| null;/.test(client), 'client exports the row type — got: ' + client.slice(0, 200));
+    assert.ok(client.includes('getApiTodos(init?: RequestInit): Promise<TypedResponse<Todo[]>>'), 'list method is typed');
+    assert.ok(client.includes('postApiTodos(body?: TodoInput, init?: RequestInit): Promise<TypedResponse<Todo>>'), 'insert method is typed');
   } finally { await s.stop?.(); }
 });
 
@@ -2426,6 +2439,83 @@ await test('non-conflict: with no api/rate attrs, pages render exactly as before
     const r = await fetch(`http://localhost:${s.port}/api/notes`);
     assert.equal(r.status, 200, 'auto-CRUD endpoint unchanged');
   } finally { await s.stop(true); }
+});
+
+// ── declarative rate limiting ───────────────────────────────────────────────
+const rateApp = (cfg, page) => {
+  const root = mkdtempSync(join(tmpdir(), 'spark-ssr-rate-'));
+  if (cfg) writeFileSync(join(root, 'spark.json'), JSON.stringify(cfg));
+  mkdirSync(join(root, 'pages'), { recursive: true });
+  writeFileSync(join(root, 'pages', 'notes.html'), page);
+  writeFileSync(join(root, 'pages', 'tags.html'), `<h1>tags</h1>\n<spark-ssr table="tags" />`);
+  return serve({ root, port: 0, quiet: true, watch: false });
+};
+const statuses = async (url, n, init) => {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push((await fetch(url, init)).status);
+  return out;
+};
+
+await test('rate limit: inline rate= works with no rateLimit in spark.json, and only on its own routes', async () => {
+  const s = await rateApp({ db: 'sqlite::memory:' }, `<h1>notes</h1>\n<spark-ssr table="notes" rate="2/1m" />`);
+  try {
+    const base = `http://localhost:${s.port}`;
+    assert.deepEqual(await statuses(`${base}/api/notes`, 4), [200, 200, 429, 429], 'third request in the window is refused');
+    const over = await fetch(`${base}/api/notes`);
+    assert.ok(Number(over.headers.get('retry-after')) >= 1, '429 carries Retry-After');
+    assert.equal((await over.json()).error, 'rate_limited', '429 body names the reason');
+    assert.deepEqual(await statuses(`${base}/api/tags`, 4), [200, 200, 200, 200], 'a block without rate= stays unlimited');
+  } finally { await s.stop(true); }
+});
+
+await test('rate limit: the spark.json policy applies; a bad inline rate= is ignored', async () => {
+  const s = await rateApp({ db: 'sqlite::memory:', rateLimit: { max: 3, window: '1m' } },
+    `<h1>notes</h1>\n<spark-ssr table="notes" rate="lots" />`);
+  try {
+    assert.deepEqual(await statuses(`http://localhost:${s.port}/api/notes`, 5), [200, 200, 200, 429, 429], 'global policy applies');
+  } finally { await s.stop(true); }
+});
+
+await test('rate limit: tiers resolve narrowest-first — methods, tables, exact routes, false', async () => {
+  const s = await rateApp({
+    db: 'sqlite::memory:',
+    rateLimit: {
+      max: 100, window: '1m',
+      methods: { POST: { max: 1 } },
+      tables: { tags: false },
+      routes: { 'GET /api/notes': { max: 2 } },
+    },
+  }, `<h1>notes</h1>\n<template each="n in notes"><p>{n.title}</p></template>\n<spark-ssr table="notes" />`);
+  try {
+    const base = `http://localhost:${s.port}`;
+    assert.deepEqual(await statuses(`${base}/api/notes`, 3), [200, 200, 429], 'an exact route beats the global default');
+    const post = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'a' }) };
+    const posts = await statuses(`${base}/api/notes`, 2, post);
+    assert.notEqual(posts[0], 429, 'first POST is inside the method limit');
+    assert.equal(posts[1], 429, 'second POST is over the method limit');
+    assert.ok(!(await statuses(`${base}/api/tags`, 5, post)).includes(429), 'tables.tags: false lifts every limit there');
+  } finally { await s.stop(true); }
+});
+
+await test('cli: --api serves a page as JSON and --api --html serves it as HTML', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'spark-ssr-cli-'));
+  writeFileSync(join(root, 'spark.json'), JSON.stringify({ db: 'sqlite::memory:' }));
+  mkdirSync(join(root, 'pages'), { recursive: true });
+  writeFileSync(join(root, 'pages', 'notes.html'), `<h1>Notes</h1>\n<spark-ssr table="notes" />`);
+  const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'cli.js');
+  const run = async (flags, port) => {
+    const p = Bun.spawn(['bun', cli, 'start', '--root', root, '--port', String(port), ...flags], { stdout: 'pipe', stderr: 'pipe' });
+    try {
+      for (let i = 0; i < 100; i++) {
+        try { return await (await fetch(`http://localhost:${port}/notes`)).text(); } catch { await new Promise((r) => setTimeout(r, 100)); }
+      }
+      throw new Error('cli did not start with ' + flags.join(' '));
+    } finally { p.kill(); await p.exited; }
+  };
+  const port = 41000 + Math.floor(Math.random() * 2000);
+  assert.ok(!(await run(['--api'], port)).includes('<h1>'), '--api withholds the HTML');
+  assert.ok((await run(['--api', '--html'], port + 1)).includes('<h1>Notes</h1>'), '--api --html serves the page');
+  assert.ok((await run([], port + 2)).includes('<h1>Notes</h1>'), 'no flag: pages render as before');
 });
 
 await test('renderer: a falsy non-boolean on a genuine boolean attribute omits it (SQLite 0)', async () => {

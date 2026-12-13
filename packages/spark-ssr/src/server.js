@@ -247,8 +247,10 @@ export async function serve(options = {}) {
   const globalApi = !!(config.api || options.api);
   const globalHybrid = config.api === 'hybrid' || config.html === true || !!options.html;
   // Declarative rate limiter (null when unconfigured — only the login limiter
-  // runs then). Inline block rate="…" specs are registered in refreshPages.
-  const limiter = makeRateLimiter(config);
+  // runs then). Inline block rate="…" specs are registered in refreshPages; the
+  // first one creates a limiter with no global policy when spark.json sets
+  // none, so rate= works on its own and every other route stays unlimited.
+  let limiter = makeRateLimiter(config);
   const startedAt = Date.now();
   const uploadsDir = join(root, config.uploads);
   const quiet = !!options.quiet;
@@ -379,6 +381,9 @@ export async function serve(options = {}) {
     get seedFiles() { return seedFiles; },
     get tables() { return tables; },
     get apiRoutes() { return apiRoutes; },
+    // The schema the templates infer, as of the last ensureSchema() — what
+    // the OpenAPI document and the typed client describe.
+    get schema() { return inferred; },
   };
 
   // Declarative mail + jobs + the write-event fan-out (split to src/jobs.js):
@@ -565,9 +570,10 @@ export async function serve(options = {}) {
       page.apiOnly = hasRender ? false : hasApi ? true : (globalApi && !globalHybrid);
       for (const b of pd.blocks) {
         // Inline rate="100/1m" → register against this block's routes/table.
-        if (b.rate && limiter) {
+        if (b.rate) {
           const spec = parseRate(b.rate);
           if (spec) {
+            limiter ||= makeRateLimiter({ rateLimit: {} });
             if (b.rateKey) spec.key = b.rateKey;
             if (b.table) limiter.addInline('*', '/api/' + b.table, spec);
             for (const r of b.routes) if (r.path) limiter.addInline(r.method || '*', r.path, spec);
@@ -604,6 +610,7 @@ export async function serve(options = {}) {
   // appears in dev) missing tables are created and seeds applied — a fresh
   // clone runs on `bun spark-ssr` alone. Alters stay explicit: `db push`.
   const seededOnce = new Set();
+  let inferred = {};
   async function ensureSchema() {
     if (!db) { schemaDirty = false; return; }
     const pds = [];
@@ -611,6 +618,7 @@ export async function serve(options = {}) {
       try { pds.push(pageData(p, cache, pagesDir)); } catch { /* skip */ }
     }
     const schema = inferSchema(pds, config, root);
+    inferred = schema;
     for (const [table, t] of Object.entries(schema)) {
       for (const col of t.allNullSeedCols || []) {
         devWarn(`schema: seed column "${table}.${col}" is null in every row — created as TEXT (nullable); seed a non-null value if it should infer a stricter type.`);

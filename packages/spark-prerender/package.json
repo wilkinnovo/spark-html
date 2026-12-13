@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./src/prerender.js",
   "types": "./src/prerender.d.ts",
-  "homepage": "https://wilkinnovo.github.io/spark-html",
+  "homepage": "https://spark-html.dev",
   "exports": {
     ".": {
       "types": "./src/prerender.d.ts",

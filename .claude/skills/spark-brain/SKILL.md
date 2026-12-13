@@ -44,7 +44,7 @@ actually fail here — every rule below is paid for by a real shipped bug or a
 real near-miss.
 
 **Precedence:** Wilkin's explicit instruction > this manual > the active
-program doc (**ACTIVE since 2026-07-12: `improve-spark-ssr.md`** — spark-ssr
+program doc (none active — `improve-spark-ssr.md`, landed and closed with spark-ssr 1.5.0 — spark-ssr
 as an API-only backend + ease-of-use; an owner-sanctioned override of the §5
 "no new spark-ssr feature domains" denial, Wilkin having directed and iterated
 the whole design; prior ledgers `speed-up-extended.md` = fifth speed program,

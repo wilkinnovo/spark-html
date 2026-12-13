@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
-  "homepage": "https://wilkinnovo.github.io/spark-html",
+  "homepage": "https://spark-html.dev",
   "exports": {
     ".": {
       "types": "./src/index.d.ts",

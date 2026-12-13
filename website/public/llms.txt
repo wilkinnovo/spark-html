@@ -105,7 +105,23 @@ validated server-side); relations (`each="c in post.comments"` infers a
 (`<spark-ssr job="digest" every="1d" />` or `on="insert:orders"`, `mail()`
 ambient from config); free extras (`sitemap.xml`, `robots.txt`,
 `/__spark/openapi.json` + a typed client, all generated from the inferred
-backend).
+backend; since 1.5.0 the OpenAPI document carries a `Todo` / `TodoInput`
+schema per table and `/__spark/client.ts` exports those types).
+
+API-only mode: the same HTML declares the backend, but pages answer with
+their data as JSON instead of rendered HTML. Turn it on per page
+(`<spark-ssr table="todos" api />`), for one run (`bun spark-ssr start --api`),
+or in spark.json (`"api": true`). `"html": true`, `"api": "hybrid"` or
+`--api --html` serve pages and the API together; `<spark-ssr render />` turns
+one page's HTML back on. `GET /api/health` and an index at `/` are added.
+
+Rate limits: `rate="10/1m"` on a `<spark-ssr>` block limits that block's
+routes and needs no config (`rate-key` = `ip` | `session` | `ip+path` |
+`header:X-Api-Key`). `"rateLimit": true` in spark.json is 120 requests a
+minute per IP for the whole app; an object sets `max`/`window`/`key` and
+overrides under `methods`, `tables`, `roles` and `routes` (the most specific
+wins, `false` lifts a limit). Over the limit is a `429` with `Retry-After`.
+Counts are in memory, per process.
 
 ## Dev diagnostics (dev mode only — never in production output)
 

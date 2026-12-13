@@ -2,7 +2,7 @@
   "name": "spark-html-test-utils",
   "version": "1.0.1",
   "description": "Test helpers for spark-html: mount a component on linkedom, inspect its reactive scope, and fire realistic DOM events \u2014 no browser.",
-  "homepage": "https://wilkinnovo.github.io/spark-html",
+  "homepage": "https://spark-html.dev",
   "type": "module",
   "main": "./src/index.js",
   "exports": {

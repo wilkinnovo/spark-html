@@ -280,15 +280,77 @@ export default async (req, db) => {
 };
 ```
 
+## API-only mode
+
+The file you write for a page already declares a JSON backend. API-only mode
+keeps the backend and stops serving the HTML: a `GET` for a page returns its
+data as JSON.
+
+| Where | How | Scope |
+|---|---|---|
+| Per page | `<spark-ssr table="todos" api />` | that page; no spark.json needed |
+| CLI | `bun spark-ssr start --api` | the whole app, for one run |
+| Config | `"api": true` in spark.json | the whole app |
+
+`"html": true` (or `"api": "hybrid"`, or `--api --html`) serves the pages and
+the JSON API together, and `<spark-ssr render />` on one page turns that
+page's HTML back on. `api` only decides whether HTML is served; it never adds
+or removes a route. In API mode `GET /api/health` is added, and `GET /`
+returns an index when no page owns it.
+
+## Rate limits
+
+Off by default; only the built-in login limit runs.
+
+```html
+<spark-ssr table="comments" rate="10/1m" rate-key="ip" />
+```
+
+`rate="<max>/<window>"` (windows: `s`, `m`, `h`, `d`) limits the routes of
+that block and needs nothing in spark.json. `rate-key` is `ip` (the default),
+`session`, `ip+path` or `header:X-Api-Key`.
+
+For the whole app, `"rateLimit": true` in spark.json is 120 requests a minute
+per IP. An object tunes it:
+
+```json
+{ "rateLimit": {
+    "window": "1m", "max": 120, "key": "ip",
+    "methods": { "POST": { "max": 30 } },
+    "tables":  { "uploads": { "methods": { "POST": { "max": 3 } } } },
+    "roles":   { "anon": { "max": 60 }, "admin": false },
+    "routes":  { "POST /api/login": { "max": 5, "window": "5m" } }
+} }
+```
+
+The most specific setting wins: exact `routes`, then an inline `rate=`, then
+`tables[t].methods[m]`, `tables[t]`, `roles[role]`, `methods[m]` and the
+global default. `false` lifts the limit at that level. Going over returns
+`429` with a `Retry-After` header. Counts are kept in memory per process, so
+several instances each keep their own; for a shared limiter, use
+`middleware.html`.
+
 ## OpenAPI and a typed client
 
 - `/__spark/openapi.json` is an OpenAPI 3.1 description of every endpoint
-  your templates create, with path params and request and response shapes.
+  your templates create. Each table becomes two schemas under `components`:
+  the stored row (`Todo`) and what a write accepts (`TodoInput`). A list
+  returns `Todo[]`, and an insert takes `TodoInput` and answers `201`.
 - `/__spark/client.ts` is a typed `createClient()` with one method per
-  route, for other programs and for tests.
+  route. It exports the same types, and each method returns the `fetch`
+  response with a typed `json()`.
+
+```ts
+import { createClient, type Todo } from './client'; // saved from /__spark/client.ts
+
+const api = createClient('https://api.myapp.com');
+const todos: Todo[] = await (await api.getApiTodos()).json();
+```
 
 Both are generated from the current routes and are available in production
-too.
+too. Column types come from the template, and every column may be `null`.
+Endpoints you write in `api/` are listed with open shapes. The schemas were
+added in 1.5.0; this surface is experimental.
 
 ## Dev tools
 
