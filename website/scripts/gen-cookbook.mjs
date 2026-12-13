@@ -43,7 +43,7 @@ ${aside}
 
   <main>
     <h1>Cookbook</h1>
-    <p class="intro">Task-shaped recipes — each one a complete, runnable page (the exact sources below run in CI on every commit). The <code>modes</code> line says where it applies: client, SSR, prerender.</p>
+    <p class="intro">Recipes for common tasks. Each one is a complete page, and the exact sources below are run in CI on every commit. The <code>modes</code> line says where a recipe applies: client, SSR or prerender.</p>
 
 ${body}
   </main>

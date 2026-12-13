@@ -3,7 +3,7 @@
   "modes": [
     "ssr"
   ],
-  "description": "One table block gives you schema, seed, and synthesized add/remove handlers. Search uses the ambient {q}: ?q= filters the server render, the same expression live-filters after hydration. Params are always bound \u2014 never interpolate ORDER BY.",
+  "description": "One table block gives you the schema, seed data and generated add and remove handlers. Search uses {q}: ?q= filters the server render, and the same expression filters live in the browser after hydration. Params are always bound as values, so never put them into ORDER BY yourself.",
   "check": {
     "type": "ssr",
     "expect": "Buy milk"

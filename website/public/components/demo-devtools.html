@@ -1,8 +1,8 @@
-<p class="readout">inspector: <b>{on ? 'running — check the ⚡ panel, bottom-right' : 'off'}</b></p>
+<p class="readout">inspector: <b>{on ? 'running: see the ⚡ panel, bottom-right' : 'off'}</b></p>
 <button class="add" onclick="{toggle}">{on ? 'stop devtools()' : 'run devtools()'}</button>
 <button class="ghost" onclick="{poke}" :disabled="!on">cause a patch</button>
-<p class="count" :hidden="!on">pokes: {pokes} — watch the patch counter tick and this component flash amber</p>
-<p class="meta">read-only: stores, the component tree, and a live patch counter. On this site it's loaded on demand; in your app: <code>if (import.meta.env.DEV) devtools()</code></p>
+<p class="count" :hidden="!on">pokes: {pokes}. The patch counter goes up and this component flashes amber</p>
+<p class="meta">Read-only: stores, the component tree and a patch counter. On this site it's loaded when you ask for it. In your app: <code>if (import.meta.env.DEV) devtools()</code></p>
 
 <script>
   let on = false;

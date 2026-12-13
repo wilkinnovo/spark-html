@@ -10,21 +10,21 @@
       <span class="tag tag-fix">Fix</span>
       <time class="date" datetime="2026-07-12">2026-07-12</time>
     </div>
-    <h1 class="title">v1.8.1 — a same-event bind + handler ordering fix</h1>
+    <h1 class="title">spark-html 1.8.1: bind and handler on the same event now run in order</h1>
   </header>
 
   <article class="body">
-    <p><strong>spark-html 1.8.1</strong> is a small, focused patch: it fixes the
-    order two kinds of listeners get wired onto the same element when they share
-    an event.</p>
+    <p>spark-html 1.8.1 is a small patch. It fixes the order in which two kinds
+    of listeners are attached to an element when they listen to the same
+    event.</p>
 
     <h2 id="the-bug">The bug</h2>
-    <p>Spark supports two ways to react to an event on the same element — a
+    <p>Spark has two ways to react to an event on an element: a
     <code>bind:</code> (e.g. <code>bind:checked</code>) that writes a DOM value
-    back into your state, and a plain <code>onXXX</code> handler for your own
-    logic. Write both on the same event and you'd reasonably expect your handler
-    to see the state <em>after</em> the bind has written back — that's the whole
-    point of a two-way bind.</p>
+    back into your state, and a plain <code>on…</code> handler for your own
+    code. If you use both on the same event, you'd expect your handler to see
+    the state <em>after</em> the bind has written it. That's the point of a
+    two-way bind.</p>
 
     <pre spark-ignore><code>&lt;input type="checkbox" bind:checked="agreed" onchange="{track}" /&gt;
 
@@ -35,17 +35,17 @@
   }
 &lt;/script&gt;</code></pre>
 
-    <p>Internally, <code>wireElement()</code> registered a component's declared
-    <code>onXXX</code> handlers before its binds. The DOM fires same-type
-    listeners in registration order, so <code>track()</code> could run
-    <em>before</em> the bind's write-back had updated <code>agreed</code> —
-    the handler observed the pre-write-back value on that first tick.</p>
+    <p>Internally, <code>wireElement()</code> attached a component's
+    <code>on…</code> handlers before its binds. The DOM calls listeners for the
+    same event in the order they were added, so <code>track()</code> could run
+    <em>before</em> the bind had updated <code>agreed</code>, and the handler
+    saw the old value.</p>
 
     <h2 id="the-fix">The fix</h2>
-    <p>The fix is a three-line reorder in
+    <p>The fix moves three lines in
     <a href="https://github.com/wilkinnovo/spark-html/blob/main/packages/spark/src/index.js" target="_blank" rel="noopener"><code>packages/spark/src/index.js</code></a>:
-    binds wire before handlers, unconditionally, so registration order always
-    puts the write-back first.</p>
+    binds are attached before handlers, always, so the write-back always comes
+    first.</p>
 
     <pre spark-ignore><code>// binds wire BEFORE handlers: a same-event onXXX (onchange={…} beside
 // bind:checked=…) must observe the write-back's new value, not the stale
@@ -53,16 +53,13 @@
 for (const b of a.binds) { /* … */ }
 for (const h of a.handlers) { /* … */ }</code></pre>
 
-    <p>No new concepts, no API surface change, no size cost — this is exactly
-    the kind of fix the <a href="{app.base}/docs#limits">limits table</a> and
-    this changelog exist for: name the bug precisely, fix it, ship it, move
-    on.</p>
+    <p>No new concepts, no API change and no size cost.</p>
 
-    <h2 id="verifying">Verifying it</h2>
-    <p>Every core change here runs the full suite before it ships — 500 fuzz
-    scenarios, the scanner fuzzer, <code>spark-html doctor</code>, the snippet
-    and ecosystem checks, and the gzip budget gate — plus a manual convergence
-    check for the ordering itself. All green:</p>
+    <h2 id="verifying">How we checked</h2>
+    <p>Every runtime change runs the full test set before it's released: 500
+    fuzz scenarios, the scanner fuzzer, <code>spark-html doctor</code>, the
+    snippet and ecosystem checks and the gzip size check, plus a manual check
+    of the order itself. All passed:</p>
 
     <pre spark-ignore><code>500 passed, 0 failed (500 scenarios, 29 corpus)
 scanner-fuzz: 200 passed, 0 failed
@@ -70,8 +67,8 @@ spark-html runtime: 17.93 KB gzip · budget 18 KB
 ✅ within budget</code></pre>
 
     <h2 id="upgrade">Upgrading</h2>
-    <p>1.8.1 is a pure bug fix with no breaking changes — bump your
-    <code>spark-html</code> range and you're done:</p>
+    <p>1.8.1 is a bug fix with no breaking changes. Update your
+    <code>spark-html</code> version:</p>
     <pre spark-ignore><code>npm install spark-html@^1.8.1</code></pre>
 
     <p>Full details: <a href="https://www.npmjs.com/package/spark-html" target="_blank" rel="noopener">spark-html on npm</a> · <a href="https://github.com/wilkinnovo/spark-html/releases/tag/v1.8.1" target="_blank" rel="noopener">v1.8.1 on GitHub</a>.</p>
@@ -86,7 +83,7 @@ spark-html runtime: 17.93 KB gzip · budget 18 KB
   // Baked into <head> at prerender (spark-prerender reads these off scope).
   let pageTitle = 'Spark — v1.8.1: a same-event bind + handler ordering fix';
   let pageDescription = 'A bind and an onXXX handler on the same event could fire in the wrong order, so the handler saw the stale value instead of the write-back. Binds now wire first.';
-  let ogTitle = 'spark-html v1.8.1 — bind + handler ordering fix';
+  let ogTitle = 'spark-html v1.8.1: bind + handler ordering fix';
   let ogDescription = 'A same-event bind + handler ordering fix: binds now wire before handlers so a same-event onXXX sees the write-back.';
   const app = useStore('app');
 </script>

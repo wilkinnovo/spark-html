@@ -3,7 +3,7 @@
   "modes": [
     "prerender"
   ],
-  "description": "spark-prerender writes fully-rendered HTML at build time (crawlers see content, not placeholders); spark-html-head keeps <title>/<meta> \u2014 including og: cards \u2014 in sync per route from one map.",
+  "description": "spark-prerender writes the rendered HTML at build time, so search engines see content instead of placeholders. spark-html-head keeps <title> and <meta>, including og: cards, up to date for each route from one map.",
   "check": {
     "type": "parse"
   }

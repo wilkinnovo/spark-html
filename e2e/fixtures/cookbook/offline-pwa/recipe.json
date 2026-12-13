@@ -4,7 +4,7 @@
     "client",
     "prerender"
   ],
-  "description": "spark-html-manifest emits the webmanifest + icons and (offline: true) an app-shell service worker into every built page; spark-html-offline additionally caches CDN component imports so they work on a plane.",
+  "description": "spark-html-manifest adds the web manifest, icons and (with offline: true) an app-shell service worker to every built page. spark-html-offline also caches components imported from a CDN, so they keep working with no connection.",
   "check": {
     "type": "parse"
   }

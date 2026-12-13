@@ -1,4 +1,4 @@
-<p class="row">This very site is prerendered — every route ships as real HTML, plus:</p>
+<p class="row">This site is prerendered. Every route is served as real HTML, plus:</p>
 
 <div class="btns">
   <button class="add" onclick="{loadSitemap}">fetch sitemap.xml</button>
@@ -6,7 +6,7 @@
 </div>
 
 <textarea class="out" bind:value="sitemap" readonly rows="8" spellcheck="false" :hidden="!sitemap"></textarea>
-<p class="meta">crawlers and AI tools read fully-rendered pages; the browser hydrates over the same HTML. sitemap.xml + robots.txt are generated from your &lt;template route&gt; blocks at build time</p>
+<p class="meta">search engines and other tools read the rendered pages, and the browser hydrates the same HTML. sitemap.xml and robots.txt are generated from your &lt;template route&gt; blocks at build time</p>
 
 <script>
   const app = useStore('app');

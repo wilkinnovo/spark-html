@@ -3,7 +3,7 @@
   "modes": [
     "ssr"
   ],
-  "description": "A multipart form posts to a declared api route; the file streams to uploads/ and :file.url binds its served URL into the INSERT. maxBodyMb (default 10) rejects oversized bodies with 413 before they buffer.",
+  "description": "A multipart form posts to a declared api route. The file is streamed to uploads/, and :file.url puts its URL into the INSERT. maxBodyMb (default 10) rejects bodies that are too big with a 413 before they're read into memory.",
   "check": {
     "type": "ssr",
     "expect": "Upload"

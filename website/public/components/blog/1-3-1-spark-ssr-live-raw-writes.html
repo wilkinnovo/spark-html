@@ -10,31 +10,29 @@
       <span class="tag tag-fix">Fix</span>
       <time class="date" datetime="2026-07-13">2026-07-13</time>
     </div>
-    <h1 class="title">spark-ssr 1.3.1 — live now fires on raw writes too</h1>
+    <h1 class="title">spark-ssr 1.3.1: live updates for writes from custom endpoints</h1>
   </header>
 
   <article class="body">
-    <p><strong>spark-ssr 1.3.1</strong> is a focused fix that makes the
-    <code>live</code> attribute do what the docs already promised: <em>every</em>
-    write through the server pings hydrated tabs over SSE — including the
-    hand-written <code>db.query()</code> writes inside your own custom
-    endpoints.</p>
+    <p>spark-ssr 1.3.1 makes the <code>live</code> attribute do what the docs
+    already said it did: <em>every</em> write that goes through the server
+    notifies hydrated tabs over SSE, including <code>db.query()</code> writes in
+    your own custom endpoints.</p>
 
     <h2 id="the-bug">The bug</h2>
-    <p>Adding <code>live</code> to a table block is supposed to be realtime as
-    one attribute: a write happens, every open tab refetches through its own
-    session. That worked — but only for writes that went through the
-    auto-generated <code>/api/&lt;table&gt;</code> CRUD route. A custom
-    <code>api/*.html</code> endpoint gets a deliberately raw, unintercepted
-    <code>db</code> handle, and its <code>db.query("INSERT INTO …")</code> never
-    pinged the live channel.</p>
+    <p>Adding <code>live</code> to a table block should be all you need for
+    real-time updates: a write happens and every open tab reloads its data with
+    its own session. That worked, but only for writes through the generated
+    <code>/api/&lt;table&gt;</code> route. A custom <code>api/*.html</code>
+    endpoint gets the plain <code>db</code> handle on purpose, and its
+    <code>db.query("INSERT INTO …")</code> never reached the live channel.</p>
 
-    <p>That bites hardest on exactly the pages most likely to want
-    <code>live</code>: anything with logic beyond single-row CRUD — a join
-    request that needs a duplicate check, an approve that moves a row between
-    tables plus writes a notification, a draw that writes N rows in a loop — is
-    <em>forced</em> into a custom endpoint in the first place, and then silently
-    got no live updates.</p>
+    <p>That hurt most on the pages most likely to want <code>live</code>.
+    Anything with logic beyond a single-row change (a join request that checks
+    for duplicates, an approval that moves a row to another table and writes a
+    notification, a draw that writes several rows in a loop) needs a custom
+    endpoint in the first place, and then got no live updates without any
+    warning.</p>
 
     <pre spark-ignore><code>&lt;!-- notifications is declared live… --&gt;
 &lt;spark-ssr table="notifications" live /&gt;
@@ -49,13 +47,12 @@
 &lt;/script&gt;</code></pre>
 
     <h2 id="the-fix">The fix</h2>
-    <p>spark-ssr now wraps the <code>db</code> handle it hands to a custom
-    endpoint. Reads pass straight through; writes record which tables they
-    touched and fan out to live tabs, response-cache invalidation, and job
-    hooks — the same automation the generated CRUD route already gets. The
-    broadcast is <strong>coalesced per request</strong> and flushed once the
-    handler returns, so an endpoint that writes N rows in a loop pings each
-    touched table <em>exactly once</em>, never N back-to-back refresh storms.</p>
+    <p>spark-ssr now wraps the <code>db</code> handle it gives a custom
+    endpoint. Reads go straight through. Writes record which tables they
+    touched and trigger live updates, page cache clearing and job hooks, the
+    same as the generated route already did. The update is sent once per
+    request, after the handler returns, so an endpoint that writes many rows in
+    a loop notifies each table it touched <em>once</em>, not once per row.</p>
 
     <pre spark-ignore><code>// The raw handle stays raw for reads and for db.raw; only db.query()
 // writes are observed, and the broadcast is deduped by table per request.
@@ -73,24 +70,22 @@ const liveDb = (rawDb) =&gt; {
   };
 };</code></pre>
 
-    <p>There's a correctness bonus riding along: because the broadcast path also
-    invalidates the full-page response cache, a raw custom-endpoint write now
-    busts the cache for its tables too. Previously an anonymous cached page
-    could serve <em>stale</em> data after a custom write until its TTL — that's
-    fixed as well.</p>
+    <p>This also fixes a caching problem. The same path clears the page cache,
+    so a custom endpoint's write now clears the cache for its tables too.
+    Before, a cached page for signed-out visitors could show old data after a
+    custom write until the cache expired.</p>
 
-    <h2 id="opt-in">Nothing changes unless you opt in</h2>
-    <p>This is purely additive. A table only broadcasts if some page declared it
-    <code>live</code>; if you never write <code>live</code>, behavior is
-    byte-identical to 1.3.0. The <code>db.raw</code> driver handle stays a full
-    manual escape hatch — its writes are never intercepted. The page render path
-    and the auto-CRUD path are untouched.</p>
+    <h2 id="opt-in">Nothing changes unless you use live</h2>
+    <p>A table only sends updates if some page declared it <code>live</code>.
+    If you never use <code>live</code>, everything behaves exactly as in
+    1.3.0. <code>db.raw</code> stays fully manual and its writes are never
+    tracked. Page rendering and the generated routes aren't affected.</p>
 
-    <h2 id="the-badge">A live header badge, declaratively</h2>
-    <p>Because a layout's <code>&lt;spark-ssr&gt;</code> vars are in scope for
-    every page it wraps, declaring the table <code>live</code> in a layout makes
-    a shared piece of chrome — a notifications badge, say — update live on any
-    hydrating page, with no client code:</p>
+    <h2 id="the-badge">A live badge in the header</h2>
+    <p>Variables from a layout's <code>&lt;spark-ssr&gt;</code> blocks are
+    available in every page it wraps, so declaring the table <code>live</code>
+    in a layout makes a shared element, like a notifications badge, update on
+    any hydrating page without client code:</p>
 
     <pre spark-ignore><code>&lt;!-- pages/_layout.html --&gt;
 &lt;span class="badge" :hidden="!(unread.n &gt; 0)"&gt;{unread.n}&lt;/span&gt;
@@ -101,24 +96,23 @@ const liveDb = (rawDb) =&gt; {
 &lt;/spark-ssr&gt;
 &lt;spark-ssr table="notifications" live /&gt;</code></pre>
 
-    <p>A write lands, the tab refetches, and the badge re-renders.
-    (The one precondition is that the page hydrates — a purely static page has
-    no client runtime to update, but it still renders the correct count on every
-    load.)</p>
+    <p>A write happens, the tab reloads its data, and the badge updates. (The
+    page does have to hydrate. A static page has no client runtime to update,
+    but it still shows the right count on every load.)</p>
 
-    <h2 id="verifying">Verifying it</h2>
-    <p>The fix ships with a removal-sensitive test — a raw <code>db.query()</code>
-    write in a custom endpoint must ping <code>/__spark/live</code>, and the test
-    fails if the wrapper is reverted. The full suite is green, and the render
-    benchmark is unmoved (the fix never touches the hot loop):</p>
+    <h2 id="verifying">How we checked</h2>
+    <p>The fix comes with a test that fails if it's removed: a
+    <code>db.query()</code> write in a custom endpoint has to reach
+    <code>/__spark/live</code>. The full suite passes, and the render benchmark
+    didn't change (the fix doesn't touch rendering):</p>
 
     <pre spark-ignore><code>spark-ssr: 107 passed, 0 failed
 1000-row render  p50 4.3 ms   ·   /big  ~9–10k req/s
 ✅ within baseline</code></pre>
 
     <h2 id="upgrade">Upgrading</h2>
-    <p>1.3.1 is a pure bug fix with no breaking changes — bump your
-    <code>spark-ssr</code> range and you're done:</p>
+    <p>1.3.1 is a bug fix with no breaking changes. Update your
+    <code>spark-ssr</code> version:</p>
     <pre spark-ignore><code>bun add spark-ssr@^1.3.1</code></pre>
 
     <p>Full details: <a href="https://www.npmjs.com/package/spark-ssr" target="_blank" rel="noopener">spark-ssr on npm</a> · <a href="https://github.com/wilkinnovo/spark-html/releases/tag/ssr-v1.3.1" target="_blank" rel="noopener">ssr-v1.3.1 on GitHub</a>.</p>
@@ -133,7 +127,7 @@ const liveDb = (rawDb) =&gt; {
   // Baked into <head> at prerender (spark-prerender reads these off scope).
   let pageTitle = 'Spark — spark-ssr 1.3.1: live fires on raw writes';
   let pageDescription = 'The live attribute now broadcasts writes from custom endpoints too — not just the auto-CRUD route — so realtime works on the pages that need custom logic. Coalesced per request, opt-in, no API change.';
-  let ogTitle = 'spark-ssr 1.3.1 — live fires on raw writes';
+  let ogTitle = 'spark-ssr 1.3.1: live fires on raw writes';
   let ogDescription = 'Custom-endpoint db.query() writes now ping live tabs and bust the response cache, coalesced per request. Opt-in, no breaking change.';
   const app = useStore('app');
 </script>

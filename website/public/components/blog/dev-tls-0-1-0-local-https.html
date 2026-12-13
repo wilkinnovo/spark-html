@@ -10,41 +10,40 @@
       <span class="tag tag-release">Release</span>
       <time class="date" datetime="2026-07-14">2026-07-14</time>
     </div>
-    <h1 class="title">spark-html-dev-tls — test camera & mic from your phone, over local HTTPS</h1>
+    <h1 class="title">spark-html-dev-tls: test the camera and mic from your phone over local HTTPS</h1>
   </header>
 
   <article class="body">
-    <p>New tiny package: <strong>spark-html-dev-tls</strong>. One command gives
-    your spark dev server local HTTPS, so you can open the app on your phone and
-    actually use the camera, microphone, geolocation, or a service worker while
-    you build.</p>
+    <p>A new small package, spark-html-dev-tls, gives your Spark dev server
+    HTTPS with one command. Then you can open the app on your phone and use the
+    camera, microphone, geolocation or a service worker while you build.</p>
 
     <h2 id="why">Why you need it</h2>
-    <p>The browser gates its most powerful APIs behind a <em>secure context</em>:
-    <code>getUserMedia</code> (camera/mic), <code>geolocation</code>,
-    <code>ServiceWorker</code>, the clipboard, and more only run on
-    <code>https://</code> or <code>localhost</code>. That's fine on your laptop —
-    <code>http://localhost:3000</code> counts as secure. But the moment you pull
-    out your phone to test the real thing and hit
-    <code>http://192.168.1.20:3000</code>, none of it works. A LAN IP over plain
-    HTTP is not a secure context, so the camera call silently fails.</p>
-    <p>The fix is real HTTPS in dev — which normally means fiddling with
-    <code>openssl</code>, wiring certs into a server, and remembering to undo it.
-    spark-html-dev-tls does that once, as a wrapper, and leaves your existing
-    setup untouched.</p>
+    <p>Browsers only allow some APIs in a <em>secure context</em>:
+    <code>getUserMedia</code> (camera and mic), <code>geolocation</code>,
+    <code>ServiceWorker</code>, the clipboard and others only work on
+    <code>https://</code> or <code>localhost</code>. On your laptop that's fine,
+    since <code>http://localhost:3000</code> counts as secure. But when you open
+    <code>http://192.168.1.20:3000</code> on your phone to try it for real,
+    none of it works. A local IP over plain HTTP isn't a secure context, so the
+    camera call fails without an error.</p>
+    <p>The fix is HTTPS in dev, which usually means fiddling with
+    <code>openssl</code>, setting up certificates in a server and remembering to
+    undo it later. spark-html-dev-tls does that for you as a wrapper and leaves
+    your setup alone.</p>
 
     <h2 id="how">How to use it</h2>
-    <p>It's purely additive. Keep your <code>dev</code> script exactly as it is
-    (plain HTTP), and add a <code>secure</code> script next to it:</p>
+    <p>It doesn't change anything you have. Keep your <code>dev</code> script as
+    it is (plain HTTP) and add a <code>secure</code> script next to it:</p>
     <pre spark-ignore><code>{
   "scripts": {
     "dev": "bun spark-ssr",
     "secure": "bun spark-html-dev-tls"
   }
 }</code></pre>
-    <p>New apps from <code>create-spark-html-app</code> already ship this — every
-    template (client, SSR, prerender) has the <code>secure</code> script. For an
-    existing project, add the script and the dev dependency:</p>
+    <p>New apps from <code>create-spark-html-app</code> already have it: every
+    template (client, SSR, prerender) includes the <code>secure</code> script.
+    In an existing project, add the script and the dev dependency:</p>
     <pre spark-ignore><code>bun add -d spark-html-dev-tls</code></pre>
     <p>Then, instead of <code>bun run dev</code>, run:</p>
     <pre spark-ignore><code>bun run secure
@@ -53,53 +52,52 @@
   local:    https://localhost:3000/
   network:  https://192.168.1.20:3000/   ← open this on your phone
   (self-signed — accept the browser warning once)</code></pre>
-    <p>Open that <code>network</code> URL on your phone, tap through the
-    one-time certificate warning, and the camera works. That's the whole flow.</p>
+    <p>Open the <code>network</code> URL on your phone, accept the certificate
+    warning once, and the camera works.</p>
 
-    <h2 id="what">What it actually does</h2>
-    <p>It's a small HTTP→HTTPS reverse proxy that runs <em>in front of</em> your
-    normal dev server:</p>
+    <h2 id="what">What it does</h2>
+    <p>It's a small HTTPS proxy that runs in front of your normal dev
+    server:</p>
     <ol>
-      <li><strong>Auto-detects the mode.</strong> A <code>spark.json</code> or
-      <code>pages/</code> folder means spark-ssr; a <code>spark.config.js</code>
-      means spark-html-bun (client-only or prerender). It spawns that exact dev
-      server on a private port.</li>
-      <li><strong>Generates a certificate</strong> covering <code>localhost</code>,
-      <code>127.0.0.1</code>, and your machine's LAN IPs (so the phone URL
-      validates), cached in <code>.spark/</code> and reused until it nears
-      expiry. It uses your system <code>openssl</code> — no npm dependencies.</li>
-      <li><strong>Fronts it with HTTPS</strong> and proxies everything through:
-      plain requests, the live-reload and live-data <em>Server-Sent Events</em>,
-      and the <em>WebSocket</em> hot-reload channel. Hot reload and live updates
-      keep working over the secure connection.</li>
+      <li><strong>It finds your dev server.</strong> A <code>spark.json</code>
+      or <code>pages/</code> folder means spark-ssr; a
+      <code>spark.config.js</code> means spark-html-bun (client-only or
+      prerender). It starts that dev server on a private port.</li>
+      <li><strong>It makes a certificate</strong> for <code>localhost</code>,
+      <code>127.0.0.1</code> and your machine's local IP addresses (so the URL
+      on your phone matches), saves it in <code>.spark/</code> and reuses it
+      until it's close to expiring. It uses your system's <code>openssl</code>,
+      so there are no npm dependencies.</li>
+      <li><strong>It serves everything over HTTPS</strong>: normal requests,
+      the Server-Sent Events used for live reload and live data, and the
+      WebSocket used for hot reload. Hot reload and live updates keep working
+      over the secure connection.</li>
     </ol>
-    <p>Because an HTTP→HTTPS proxy doesn't care what's behind it, the same one
-    command works identically for <strong>SSR, client-only, and prerender</strong>
-    apps — no per-mode configuration.</p>
+    <p>The proxy doesn't care what's behind it, so the same command works for
+    SSR, client-only and prerendered apps without any setup per mode.</p>
 
     <h2 id="cookies">Sessions keep working</h2>
-    <p>The proxy adds an <code>x-forwarded-proto: https</code> header on the way
-    to your dev server, so spark-ssr correctly marks session and flash cookies
-    <code>Secure</code> — logins and redirects behave exactly as they will in
-    production behind a real TLS terminator. Nothing to configure.</p>
+    <p>The proxy adds an <code>x-forwarded-proto: https</code> header to
+    requests going to your dev server, so spark-ssr marks session and flash
+    cookies as <code>Secure</code>. Sign-in and redirects work the way they
+    will in production behind a real TLS proxy. Nothing to configure.</p>
 
     <h2 id="options">Options</h2>
-    <p>Sensible defaults, easy to override:</p>
+    <p>The defaults should work, and you can change them:</p>
     <pre spark-ignore><code>bun spark-html-dev-tls --port 8443          # pick the HTTPS port
 bun spark-html-dev-tls --cert c.pem --key k # bring your own cert (no warning)
 bun spark-html-dev-tls -- bun spark-ssr     # skip auto-detect; wrap explicitly</code></pre>
-    <p>Self-signed certs show a one-time browser warning. If you'd rather have
-    zero warnings — handy when several devices test at once — generate a
-    locally-trusted cert with <a href="https://github.com/FiloSottile/mkcert" target="_blank" rel="noopener">mkcert</a>
-    and pass it with <code>--cert</code>/<code>--key</code>.</p>
+    <p>A self-signed certificate makes the browser warn you once. If you don't
+    want any warnings (useful when several devices are testing at once), make
+    a trusted local certificate with <a href="https://github.com/FiloSottile/mkcert" target="_blank" rel="noopener">mkcert</a>
+    and pass it with <code>--cert</code> and <code>--key</code>.</p>
 
-    <h2 id="scope">A note on scope</h2>
-    <p>This is a <strong>dev / testing tool</strong>, on purpose. It doesn't
-    touch your app code, your build, or production — where HTTPS is normally
-    terminated by your host or a reverse proxy, and the <code>x-forwarded-proto</code>
-    path already handles it. spark-html-dev-tls exists for exactly one job:
-    making the secure-context APIs testable on a real device while you develop,
-    with a single script and no ceremony.</p>
+    <h2 id="scope">What it isn't</h2>
+    <p>It's a tool for development and testing only. It doesn't touch your app
+    code, your build or production. In production your host or a reverse proxy
+    normally handles HTTPS, and the <code>x-forwarded-proto</code> handling
+    already covers that. This package only exists so you can test the APIs
+    that need a secure context on a real device while you develop.</p>
 
     <h2 id="get">Get it</h2>
     <pre spark-ignore><code>bun add -d spark-html-dev-tls</code></pre>
@@ -115,7 +113,7 @@ bun spark-html-dev-tls -- bun spark-ssr     # skip auto-detect; wrap explicitly<
   // Baked into <head> at prerender (spark-prerender reads these off scope).
   let pageTitle = 'Spark — spark-html-dev-tls: local HTTPS for dev';
   let pageDescription = 'A new tiny package: one `secure` script fronts your spark dev server with local HTTPS, so camera, mic, geolocation and service workers work when you test from a phone over your LAN. Auto-detects the mode; keeps your dev script untouched.';
-  let ogTitle = 'spark-html-dev-tls — test camera & mic from your phone over local HTTPS';
+  let ogTitle = 'spark-html-dev-tls: test camera & mic from your phone over local HTTPS';
   let ogDescription = 'Secure-context APIs need HTTPS. This wraps your dev server with a self-signed TLS proxy — one command, all modes, dev script unchanged.';
   const app = useStore('app');
 </script>

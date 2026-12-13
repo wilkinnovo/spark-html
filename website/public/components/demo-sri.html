@@ -1,11 +1,11 @@
-<label class="lbl">Component source (edit it — even one character):</label>
+<label class="lbl">Component source (change it, even one character):</label>
 <textarea bind:value="source" rows="3"></textarea>
 
 <p class="row">integrity: <b class="hash">{hash || '…'}</b></p>
 <p class="row">vs. shipped manifest:
   <b :class="verdict === 'verified' ? 'ok' : 'bad'">{verdict}</b>
 </p>
-<p class="meta">this is the real spark-html-sri verify path — the hash of what arrived must match the hash the build recorded, or the component never boots</p>
+<p class="meta">this is spark-html-sri's real check: the hash of what arrived has to match the hash the build recorded, or the component never runs</p>
 
 <script>
   let source = '<h1>Hello, spark</h1>';

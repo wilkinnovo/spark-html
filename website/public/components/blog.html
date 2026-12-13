@@ -13,8 +13,8 @@
         <span class="tag tag-release">Release</span>
         <time class="date" datetime="2026-12-13">2026-12-13</time>
       </div>
-      <h2 class="title">spark-html 1.9.0 — what you write is what renders</h2>
-      <p class="excerpt">No new feature, syntax or API. An audit reproduced 43 defects in 1.8.2 while every test was green — bugs that lived where features meet. 1.9 fixes 38, documents four as limits, and rebuilds the tests that could not see them. The 18 KB ceiling holds.</p>
+      <h2 class="title">spark-html 1.9.0: what you write is what renders</h2>
+      <p class="excerpt">No new features or syntax. An audit found 43 bugs in 1.8.2 that the tests missed, mostly where two features meet. 1.9 fixes 38, documents four as limits and adds the tests that should have caught them. The runtime still fits in 18 KB.</p>
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
@@ -23,8 +23,8 @@
         <span class="tag tag-fix">Fix</span>
         <time class="date" datetime="2026-07-15">2026-07-15</time>
       </div>
-      <h2 class="title">spark-html 1.8.2 + spark-ssr 1.3.4 — the known-issues sweep</h2>
-      <p class="excerpt">Three core bugs fixed — boolean attributes bound to a falsy non-boolean, the literal <span spark-ignore>{expr}</span> src fetch, loop-variable props into imported components — plus two spark-ssr fixes and an honest "could not reproduce" on two more.</p>
+      <h2 class="title">spark-html 1.8.2 and spark-ssr 1.3.4: clearing the known-issues list</h2>
+      <p class="excerpt">Three runtime fixes (boolean attributes bound to a falsy value that isn't a boolean, a request for the literal <span spark-ignore>{expr}</span> src, loop variables passed as props), two spark-ssr fixes, and two reports we couldn't reproduce.</p>
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
@@ -33,8 +33,8 @@
         <span class="tag tag-fix">Fix</span>
         <time class="date" datetime="2026-07-14">2026-07-14</time>
       </div>
-      <h2 class="title">spark-ssr 1.3.3 — phone photos no longer upload sideways</h2>
-      <p class="excerpt">Converting an uploaded photo to webp dropped its EXIF orientation tag without baking the rotation into the pixels, so phone photos rendered sideways. sharp().rotate() fixes it — one line.</p>
+      <h2 class="title">spark-ssr 1.3.3: phone photos no longer upload sideways</h2>
+      <p class="excerpt">Converting an upload to webp dropped the photo's EXIF orientation without rotating the pixels, so phone photos showed up sideways. The fix is one line: sharp().rotate().</p>
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
@@ -43,8 +43,8 @@
         <span class="tag tag-release">Release</span>
         <time class="date" datetime="2026-07-14">2026-07-14</time>
       </div>
-      <h2 class="title">spark-html-dev-tls — test camera & mic from your phone, over local HTTPS</h2>
-      <p class="excerpt">Secure-context APIs (camera, mic, geolocation, service workers) need HTTPS. One new `secure` script fronts your dev server with a self-signed TLS proxy so they work when you test from a phone — auto-detects the mode, keeps your dev script untouched.</p>
+      <h2 class="title">spark-html-dev-tls: test the camera and mic from your phone over local HTTPS</h2>
+      <p class="excerpt">The camera, mic, geolocation and service workers only work over HTTPS. A new `secure` script puts a self-signed TLS proxy in front of your dev server so they work when you test from a phone. Your normal dev script doesn't change.</p>
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
@@ -53,8 +53,8 @@
         <span class="tag tag-release">Release</span>
         <time class="date" datetime="2026-07-14">2026-07-14</time>
       </div>
-      <h2 class="title">spark-ssr 1.3.2 — 21 “bugs” from a real app, and what they actually were</h2>
-      <p class="excerpt">We ported a real app and logged 21 things that looked like framework bugs. Three were real (now fixed); most were the framework working as designed. The full breakdown, with the right pattern for each — so you can tell one from the other.</p>
+      <h2 class="title">spark-ssr 1.3.2: 21 “bugs” from a real app, and what they turned out to be</h2>
+      <p class="excerpt">We ported a real app and wrote down 21 things that looked like framework bugs. Three were real and are fixed. Most were the framework working as designed. Here is each one, with the pattern to use instead.</p>
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
@@ -63,8 +63,8 @@
         <span class="tag tag-fix">Fix</span>
         <time class="date" datetime="2026-07-13">2026-07-13</time>
       </div>
-      <h2 class="title">spark-ssr 1.3.1 — live now fires on raw writes too</h2>
-      <p class="excerpt">The live attribute now broadcasts writes from your own custom endpoints, not just the auto-CRUD route — so realtime works on the pages that need custom logic. Coalesced per request, opt-in, no API change.</p>
+      <h2 class="title">spark-ssr 1.3.1: live updates for writes from custom endpoints</h2>
+      <p class="excerpt">The live attribute now also sends updates for writes made in your own endpoints, not only the generated ones, so pages with custom logic update in real time too. One update per request, opt-in, no API change.</p>
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
@@ -73,8 +73,8 @@
         <span class="tag tag-release">Release</span>
         <time class="date" datetime="2026-07-12">2026-07-12</time>
       </div>
-      <h2 class="title">spark-ssr 1.3.0 — your HTML is now an API-only backend</h2>
-      <p class="excerpt">The templates you write for pages now serve as a JSON API — flip one attribute to drop the HTML — plus declarative rate limits, all declared in the HTML with no new concepts.</p>
+      <h2 class="title">spark-ssr 1.3.0: use your templates as a JSON API</h2>
+      <p class="excerpt">The templates you write for pages can now serve JSON instead of HTML with one attribute. Rate limits can be declared in the HTML too.</p>
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
 
@@ -83,8 +83,8 @@
         <span class="tag tag-fix">Fix</span>
         <time class="date" datetime="2026-07-12">2026-07-12</time>
       </div>
-      <h2 class="title">v1.8.1 — a same-event bind + handler ordering fix</h2>
-      <p class="excerpt">A bind and an onXXX handler on the same event could fire in the wrong order, so the handler saw the stale value instead of the write-back. Binds now wire first.</p>
+      <h2 class="title">spark-html 1.8.1: bind and handler on the same event now run in order</h2>
+      <p class="excerpt">A bind and an on… handler on the same event could run in the wrong order, so the handler saw the old value. Binds now run first.</p>
       <span class="read">Read post <span class="arr">→</span></span>
     </a>
   </div>

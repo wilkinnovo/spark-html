@@ -15,7 +15,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'beginner',
     title: 'Hello, reactivity',
-    text: 'A component is a plain .html file. Anything in curly braces is a live JavaScript expression over the variables declared in <script>. Change the variable, the DOM updates — no compiler, no virtual DOM.',
+    text: 'A component is a plain .html file. Anything in curly braces is a live JavaScript expression over the variables declared in <script>. Change the variable and the page updates.',
     task: 'change the name, then interpolate an expression like {name.length} or {name.toUpperCase()}.',
     code: `<h1>Hello {name}!</h1>
 <p>Your name has {name.length} letters.</p>
@@ -27,7 +27,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'beginner',
     title: 'Events',
-    text: 'Event handlers are plain attributes: onclick={fn} calls a function from your <script>. Assigning to any state variable re-renders exactly what depends on it.',
+    text: 'Event handlers are plain attributes: onclick={fn} calls a function from your <script>. Assigning to a state variable updates only the parts of the page that use it.',
     task: 'add a "−1" button that calls a new dec() function.',
     code: `<p>Count: <b>{count}</b></p>
 <button onclick={inc}>+1</button>
@@ -52,7 +52,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'beginner',
     title: 'Reactive statements ($:)',
-    text: 'A statement starting with $: re-runs whenever any variable it reads changes — like a spreadsheet cell. The assigned variable is implicitly declared.',
+    text: 'A statement starting with $: runs again whenever a variable it reads changes, like a spreadsheet cell. You don\'t need to declare the variable it assigns.',
     task: 'add a second derived value, e.g. $: emoji = total > 20 ? "🔥" : "🙂".',
     code: `<p>{price} × {qty} = <b>{total}</b></p>
 <button onclick={more}>qty++</button>
@@ -67,7 +67,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'beginner',
     title: 'Conditionals',
-    text: '<template if="expr"> mounts real DOM while the expression is truthy — and removes it when it is not. Chain <template else-if> and <template else> directly after.',
+    text: '<template if="expr"> renders its content while the expression is true and removes it when it isn\'t. Chain <template else-if> and <template else> directly after.',
     task: 'add an else-if branch for score > 40 that says "almost".',
     code: `<p>Score: {score}</p>
 <button onclick={bump}>+25</button>
@@ -84,7 +84,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'beginner',
     title: 'Loops (each)',
-    text: 'Repeat markup per array item with <template each="item in items"> — with index: "item, i in items". Add key="item.id" when rows can reorder, so DOM moves instead of being rewritten.',
+    text: 'Repeat markup for each array item with <template each="item in items">, or "item, i in items" to get the index too. Add key="item.id" when rows can reorder, so rows are moved instead of rebuilt.',
     task: 'add a key= to the loop, then make remove() delete from the middle.',
     code: `<input bind:value="draft" placeholder="add fruit…" />
 <button onclick={add}>Add</button>
@@ -113,7 +113,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'intermediate',
     title: 'Async blocks (await)',
-    text: '<template await="promise"> shows its content while pending, <template then> when resolved (the value is {await}), <template catch> on failure. It re-evaluates when its dependencies change.',
+    text: '<template await="promise"> shows its content while pending, <template then> when resolved (the value is {await}), <template catch> on failure. It runs again when the values it reads change.',
     task: 'raise ms to feel the loading state; then make load() reject to see the catch branch.',
     code: `<button onclick={again}>load (attempt {attempt})</button>
 
@@ -136,7 +136,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'intermediate',
     title: 'Shared stores',
-    text: 'store(name, initial) (created in your app JS) makes a named reactive store; any component subscribes with useStore(name) — no providers, no prop drilling. This lesson shares the SAME store as the Playground page: bump it here, then visit the Playground.',
+    text: 'store(name, initial) (created in your app JS) makes a named reactive store; any component can use it with useStore(name), without providers or passing props down. This lesson uses the same store as the Playground page: change it here, then open the Playground.',
     task: 'add a reset button that sets pg.sparks = 0.',
     code: `<p>shared sparks: <b>{pg.sparks}</b></p>
 <button onclick="{pg.sparks++}">+1 (shared with the Playground page)</button>
@@ -149,7 +149,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'intermediate',
     title: 'Component imports & props',
-    text: 'A component uses another with <div import="path-or-name">. Extra attributes become props — declared in the child with export let. This page pre-registers a "tut-badge" component so you can pass props to it.',
+    text: 'A component uses another with <div import="path-or-name">. Other attributes become props, which the child declares with export let. This page pre-registers a "tut-badge" component so you can pass props to it.',
     task: 'change label/hue, add a third badge. tut-badge declares: export let label, export let hue.',
     code: `<p>Build your own badge row:</p>
 <div import="tut-badge" label="reactive" hue="48"></div>
@@ -168,8 +168,8 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'intermediate',
     title: 'Scoped styles',
-    text: 'A component\'s <style> is automatically scoped to that component — selectors cannot leak out or in. Escape deliberately with :global(…).',
-    task: 'restyle .msg, then try a bare "p { color: red }" — the page around the preview stays untouched.',
+    text: 'A component\'s <style> only applies to that component. Selectors can\'t leak in or out. Use :global(…) when you want a global rule.',
+    task: 'restyle .msg, then try a bare "p { color: red }". The page around the preview doesn\'t change.',
     code: `<p class="msg">I am scoped.</p>
 <p>me too — but unstyled.</p>
 
@@ -186,7 +186,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'advanced',
     title: 'Motion (transitions)',
-    text: 'spark-html-motion animates elements as if/each blocks add and remove them: transition="fade|slide|scale" on the element, tune with transition-duration (ms). One motion() call in your app JS switches it on — it is already on for this site.',
+    text: 'spark-html-motion animates elements as if/each blocks add and remove them: transition="fade|slide|scale" on the element, tune with transition-duration (ms). One motion() call in your app JS turns it on. It\'s already on for this site.',
     task: 'switch slide to scale, then add transition-duration="600".',
     code: `<button onclick={flip}>{open ? 'hide' : 'show'}</button>
 
@@ -207,8 +207,8 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'advanced',
     title: 'Router (live route store)',
-    text: 'spark-html-router mounts <template route="/path"> blocks and exposes a reactive "route" store — path, params (from "/post/:id"), and query. This preview reads the REAL route store of the site you are on right now.',
-    task: 'click the buttons — they navigate with query strings and route.query updates live (you stay on /tutorials).',
+    text: 'spark-html-router mounts <template route="/path"> blocks and provides a reactive "route" store with the path, params (from "/post/:id") and query. This preview reads the REAL route store of the site you are on right now.',
+    task: 'click the buttons. They navigate with query strings and route.query updates (you stay on /tutorials).',
     code: `<p>path: <b>{route.path}</b></p>
 <p>query.step: <b>{route.query.step || '(none)'}</b></p>
 <button onclick={one}>?step=one</button>
@@ -224,7 +224,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'advanced',
     title: 'Query (fetch states)',
-    text: 'spark-html-query wraps a fetcher in a store with loading / fetching / error / data — every state is just store state, no flags to hand-roll. This uses the site\'s "pg-fact" query (every 5th fetch fails on purpose).',
+    text: 'spark-html-query wraps a fetch function in a store with loading, fetching, error and data, so you don\'t manage those flags yourself. This uses the site\'s "pg-fact" query (every 5th fetch fails on purpose).',
     task: 'click refetch until you hit the synthetic failure, then recover; try mutate() for an optimistic update.',
     code: `<p :hidden="!fact.loading">⏳ loading…</p>
 <p :hidden="fact.loading">
@@ -244,7 +244,7 @@ export const TUTORIAL_LESSONS = [
   {
     level: 'advanced',
     title: 'Persist (localStorage)',
-    text: 'persist(name, initial) is a store that hydrates from localStorage on boot and saves on every change. This uses the site\'s "pg-prefs" store — type a note, reload the page, it is still there.',
+    text: 'persist(name, initial) is a store that hydrates from localStorage on boot and saves on every change. This uses the site\'s "pg-prefs" store. Type a note and reload the page, and it\'s still there.',
     task: 'type a note, reload the browser tab, come back to this lesson.',
     code: `<p>demo visits: <b>{prefs.opens}</b></p>
 <input bind:value="prefs.note" placeholder="type, then reload the page…" />

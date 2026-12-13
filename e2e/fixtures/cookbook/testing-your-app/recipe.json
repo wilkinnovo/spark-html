@@ -5,7 +5,7 @@
     "ssr",
     "prerender"
   ],
-  "description": "spark-html-test-utils mounts real components in linkedom \u2014 no browser: mount a fixture, fire events, settle, assert on the DOM. This recipe IS a runnable test.",
+  "description": "spark-html-test-utils mounts real components in linkedom, so no browser is needed: mount a fixture, fire events, wait for updates and check the DOM. This recipe is itself a runnable test.",
   "check": {
     "type": "bun-test",
     "file": "counter.test.js"

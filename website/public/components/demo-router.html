@@ -6,7 +6,7 @@
   <button class="ghost" onclick="{search}">?q=spark</button>
   <button class="ghost" onclick="{clear}">clear query</button>
 </div>
-<p class="meta">watch the URL bar — writes go through history.replaceState, reads are reactive</p>
+<p class="meta">watch the URL bar: writes use history.replaceState, and reads are reactive</p>
 
 <script>
   const route = useStore('route');

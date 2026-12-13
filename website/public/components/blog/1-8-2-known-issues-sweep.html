@@ -10,113 +10,110 @@
       <span class="tag tag-fix">Fix</span>
       <time class="date" datetime="2026-07-15">2026-07-15</time>
     </div>
-    <h1 class="title">spark-html 1.8.2 + spark-ssr 1.3.4 — the known-issues sweep</h1>
+    <h1 class="title">spark-html 1.8.2 and spark-ssr 1.3.4: clearing the known-issues list</h1>
   </header>
 
   <article class="body">
-    <p>We keep an honest <a href="{app.base}/docs#known-issues">known-issues
-    table</a> in the docs. This release sweeps it: <strong>three core bugs
-    fixed</strong>, two spark-ssr fixes (one found while verifying the sweep),
-    and two reports we could not reproduce — now marked that way in the table,
-    with the correct behavior pinned by permanent tests.</p>
+    <p>The docs have a <a href="{app.base}/docs#known-issues">known-issues
+    table</a>, and this release works through it: three runtime bugs fixed, two
+    spark-ssr fixes (one found while checking the others), and two reports we
+    couldn't reproduce. Those two are now marked that way in the table, and the
+    correct behavior is covered by permanent tests.</p>
 
-    <h2 id="core">spark-html 1.8.2 — three fixes</h2>
+    <h2 id="core">spark-html 1.8.2: three fixes</h2>
 
-    <p><strong>1. A boolean attribute bound to a falsy non-boolean stayed
-    on.</strong> <code spark-ignore>:disabled="col"</code> with a SQLite
-    <code>0</code> rendered <code>disabled="0"</code> — which is still disabled;
-    presence is what counts for boolean attributes. The <code>:attr</code>
-    patcher now knows the genuine HTML boolean attributes
+    <p><strong>1. A boolean attribute bound to a falsy value that isn't a
+    boolean stayed on.</strong> <code spark-ignore>:disabled="col"</code> with a
+    SQLite <code>0</code> rendered <code>disabled="0"</code>, which is still
+    disabled, because for boolean attributes only presence counts. The
+    <code>:attr</code> code now knows the real HTML boolean attributes
     (<code>disabled checked selected readonly required multiple hidden
-    open</code>): a falsy non-boolean removes them. Truthy strings keep their
-    value (<code>hidden="until-found"</code> still works), and non-boolean
-    attributes are untouched — <code spark-ignore>:value="0"</code> still renders
-    <code>value="0"</code>. No more <code spark-ignore>:disabled="!!col"</code>
-    coercion.</p>
+    open</code>), and a falsy value removes them. Truthy strings keep their
+    value (<code>hidden="until-found"</code> still works), and other attributes
+    aren't affected: <code spark-ignore>:value="0"</code> still renders
+    <code>value="0"</code>. You no longer need
+    <code spark-ignore>:disabled="!!col"</code>.</p>
 
     <p><strong>2. An interpolated <code>src</code>/<code>poster</code> fetched
-    the literal <code spark-ignore>{expr}</code>.</strong> On an imported component, the raw
-    markup briefly held <code spark-ignore>&lt;img src="{url}"&gt;</code> before
-    the first patch — and the browser fired a real request for
-    <code>/%7Burl%7D</code> (a cosmetic but noisy 404 on any component whose
-    data arrives async). The import path now parks those templates in the
-    element's patch plan and blanks the attribute until the first patch writes
-    the real value. Verified in a real browser: zero literal-brace requests,
-    image loads once, with the final URL.</p>
+    the literal <code spark-ignore>{expr}</code>.</strong> In an imported
+    component, the raw markup briefly had
+    <code spark-ignore>&lt;img src="{url}"&gt;</code> before the first update,
+    and the browser made a real request for <code>/%7Burl%7D</code>. That's a
+    harmless but noisy 404 on any component whose data arrives later. Now the
+    attribute is left empty until the first update writes the real value.
+    Checked in a real browser: no requests with literal braces, and the image
+    loads once, with the right URL.</p>
 
     <p><strong>3. A loop variable passed as a prop to an imported component
-    crashed hydration.</strong> An <code>each</code> nested inside a
+    broke hydration.</strong> An <code>each</code> inside a
     <code>&lt;template if&gt;</code> resolved its rows' import placeholders
-    <em>twice</em> — once with the loop scope (correct) and once more by the
-    if-block's own import sweep, whose scope doesn't have the loop variable:
-    <code>"h is not defined"</code>, plus a wasted duplicate fetch and boot.
-    Placeholders are now claimed by the first resolver; nested blocks keep
-    their own scope. Inlining child markup as a workaround is no longer
-    needed.</p>
+    <em>twice</em>: once with the loop scope (correct), and again from the
+    <code>if</code> block's own pass, whose scope doesn't have the loop
+    variable. That gave <code>"h is not defined"</code> and an extra fetch and
+    start. Now the first pass to reach a placeholder keeps it, and nested
+    blocks keep their own scope. You no longer need to inline the child's
+    markup to work around it.</p>
 
-    <h2 id="ssr">spark-ssr 1.3.4 — two fixes</h2>
+    <h2 id="ssr">spark-ssr 1.3.4: two fixes</h2>
 
-    <p><strong>1. Boolean attributes, mirrored server-side.</strong> The same
-    falsy-non-boolean rule now applies in the server renderer, with the same
-    attribute list — otherwise SSR and the hydrated client would disagree
-    about the attribute.</p>
+    <p><strong>1. Boolean attributes on the server.</strong> The server
+    renderer now follows the same rule with the same list of attributes.
+    Otherwise the server and the hydrated page would disagree about the
+    attribute.</p>
 
-    <p><strong>2. An interactive page with zero data sources was served
-    dead.</strong> A page with handlers and binds but no
-    <code>&lt;spark-ssr&gt;</code> source didn't hydrate at all: handlers
-    stripped server-side, no client component, no warning. It's a client page
-    that happens to live in <code>pages/</code> — it now hydrates like any
-    other interactive page. (Found while verifying this sweep; it never bit
-    real apps because real pages have sources.)</p>
+    <p><strong>2. An interactive page with no data sources didn't work.</strong>
+    A page with handlers and binds but no <code>&lt;spark-ssr&gt;</code> source
+    didn't hydrate at all: the handlers were removed on the server, no client
+    component was sent, and there was no warning. It's a client page that
+    happens to be in <code>pages/</code>, and it now hydrates like any other
+    interactive page. (We found this while checking the other fixes. Real apps
+    didn't hit it, because real pages have sources.)</p>
 
-    <p>While in there, we re-reviewed 1.3.1's <code>live</code>-on-raw-writes
-    feature end to end. The design held up — per-request coalescing, flush in
-    <code>finally</code>, opt-in broadcast gating — but the SQL classifier had
-    two gaps, now fixed: a CTE-led write
-    (<code spark-ignore>WITH … INSERT/UPDATE/DELETE</code>) was classified as a
-    read and silently skipped the live ping, cache invalidation, and job hooks;
-    and a leading SQL comment made an <code>insert</code> fire hooks under the
-    generic <code>write</code> event, so <code>on="insert:table"</code> jobs
-    missed it.</p>
+    <p>We also reviewed 1.3.1's <code>live</code> updates for custom writes
+    again. The design was fine (one update per request, sent in
+    <code>finally</code>, only when enabled), but the SQL classifier missed two
+    cases, now fixed. A write starting with a CTE
+    (<code spark-ignore>WITH … INSERT/UPDATE/DELETE</code>) was treated as a
+    read, so it skipped the live update, cache clearing and job hooks. And a
+    SQL comment at the start made an <code>insert</code> fire hooks as a generic
+    <code>write</code>, so <code>on="insert:table"</code> jobs missed it.</p>
 
-    <p><strong>Update — spark-ssr 1.3.5 (same day):</strong> porting the fixes
-    back into the San-App example surfaced one more live gap: <em>background
-    jobs</em> ran with the unwrapped <code>db</code>, so a job's writes (an
-    hourly payout notifier, an on-insert hook) never pinged live tabs or
-    invalidated caches. Jobs now get the same coalesced live automation as
-    custom endpoints — hookless, so a job writing its own trigger table can
-    never loop.</p>
+    <p><strong>Update, spark-ssr 1.3.5 (same day):</strong> moving the fixes
+    into the San-App example showed one more gap in <code>live</code>.
+    Background jobs used the plain <code>db</code>, so writes from a job (an
+    hourly payout notifier, an on-insert hook) didn't update open tabs or clear
+    caches. Jobs now get the same live updates as custom endpoints, without
+    hooks, so a job that writes to the table that triggers it can't loop.</p>
 
-    <h2 id="unconfirmed">The two we could not reproduce</h2>
-    <p>Two reports from the San-App port — <code>bind:value</code> losing its
-    value inside a <code>display:none</code>-toggled container, and interpolated
-    <code>width</code>/<code>height</code> on a raw <code>&lt;svg&gt;</code>
-    coming back empty after hydration — did not reproduce on 1.7.0, 1.8.0, or
-    1.8.1, across client-only, prerender-style hydration, spark-ssr hydration,
-    a hydrating layout, and <code>template if</code>-nested shapes, in a real
-    Chromium. Rather than claim a fix we can't verify, the table now marks both
-    <em>(unconfirmed)</em>, the correct behavior is pinned by permanent suite
-    tests, and we'd love a minimized repro if you can trigger either.</p>
+    <h2 id="unconfirmed">The two we couldn't reproduce</h2>
+    <p>Two reports came from porting San-App: <code>bind:value</code> losing
+    its value inside a container toggled with <code>display:none</code>, and
+    interpolated <code>width</code>/<code>height</code> on a raw
+    <code>&lt;svg&gt;</code> coming back empty after hydration. Neither happened
+    on 1.7.0, 1.8.0 or 1.8.1, with client-only rendering, prerendered
+    hydration, spark-ssr hydration, a hydrating layout, or inside
+    <code>template if</code>, in a real Chromium. We didn't want to claim a fix
+    we couldn't check, so the table marks both <em>(unconfirmed)</em>, the
+    correct behavior is covered by permanent tests, and if you can trigger
+    either, a small repro would help a lot.</p>
 
-    <h2 id="verifying">Verifying it</h2>
-    <p>Every fix ships with a regression test (the import double-resolve and
-    eager-src ones poll mid-mount, so a revert fails loudly), and the whole
-    chain ran green: the 500-scenario fuzzer, scanner fuzzer, all package
-    suites, the SSR security and bench suites (render floor intact), the
-    relocation e2e (client / ssr / prerender converge), and the budget
-    gate:</p>
+    <h2 id="verifying">How we checked</h2>
+    <p>Every fix has a regression test (the double-resolve and early-src tests
+    check in the middle of mounting, so undoing the fix fails clearly), and
+    everything passed: the 500-scenario fuzzer, the scanner fuzzer, all package
+    suites, the SSR security and benchmark suites, the e2e test that compares
+    client, SSR and prerender output, and the size check:</p>
 
     <pre spark-ignore><code>112 passed, 0 failed (spark-ssr)
 500 passed, 0 failed (fuzz)
 spark-html runtime: 18.00 KB gzip · budget 18 KB
 ✅ within budget</code></pre>
 
-    <p>That last line is exact — the three fixes cost bytes, so two verbose
-    dev warnings got shorter to pay for them. The 18&nbsp;KB ceiling doesn't
-    move.</p>
+    <p>That last line is exact. The three fixes cost bytes, so two long dev
+    warnings were shortened to make room. The 18&nbsp;KB limit stays.</p>
 
     <h2 id="upgrade">Upgrading</h2>
-    <p>Both are pure bug-fix releases, no breaking changes:</p>
+    <p>Both are bug-fix releases with no breaking changes:</p>
     <pre spark-ignore><code>npm install spark-html@^1.8.2
 bun add spark-ssr@^1.3.5</code></pre>
 
@@ -132,7 +129,7 @@ bun add spark-ssr@^1.3.5</code></pre>
   // Baked into <head> at prerender (spark-prerender reads these off scope).
   let pageTitle = 'Spark — 1.8.2 + spark-ssr 1.3.4: the known-issues sweep';
   let pageDescription = 'Three core bugs fixed (boolean attrs bound to falsy non-booleans, the literal {expr} src fetch, loop-var props into imported components), two spark-ssr fixes, and an honest "could not reproduce" for two more.';
-  let ogTitle = 'spark-html 1.8.2 + spark-ssr 1.3.4 — the known-issues sweep';
+  let ogTitle = 'spark-html 1.8.2 + spark-ssr 1.3.4: the known-issues sweep';
   let ogDescription = 'The known-issues table, swept: three core fixes, two SSR fixes, two reports marked unconfirmed with pinned tests.';
   const app = useStore('app');
 </script>

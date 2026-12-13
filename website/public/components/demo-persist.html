@@ -1,7 +1,7 @@
 <p class="readout">visits to this demo: <b>{opens}</b></p>
-<label class="lbl">A note that survives reloads:</label>
+<label class="lbl">A note that's kept across reloads:</label>
 <input bind:value="prefs.note" placeholder="type, then hit reload" />
-<p class="meta">persist('pg-prefs', …) — hydrates from localStorage on boot, saves on every change. <b>Reload the page.</b></p>
+<p class="meta">persist('pg-prefs', …) loads from localStorage on start and saves on every change. <b>Reload the page.</b></p>
 
 <script>
   // Created once in main.js: persist('pg-prefs', { opens: 0, note: '' })

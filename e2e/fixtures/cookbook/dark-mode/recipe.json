@@ -5,7 +5,7 @@
     "ssr",
     "prerender"
   ],
-  "description": "theme() (one call in main.js) owns the mode: system-preference default, localStorage persistence, [data-theme] on <html>. Components read the ambient store; CSS does the rest.",
+  "description": "One call to theme() in main.js handles the mode: it follows the system setting by default, saves the choice in localStorage and sets [data-theme] on <html>. Components read the store and CSS does the rest.",
   "check": {
     "type": "mount",
     "expect": ".toggle",

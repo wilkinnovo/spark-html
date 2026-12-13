@@ -1,9 +1,9 @@
 <section id="tutorials">
-  <h2 class="title">Tutorials — learn Spark by editing real components</h2>
+  <h2 class="title">Tutorials: learn Spark by editing real components</h2>
   <p class="intro">
-    Every step below is a real <b>.html</b> Spark component running natively —
-    no sandbox, no compiler, the same runtime as production. Edit the source and
-    the preview updates as you type. Zero to productive in an afternoon.
+    Each step is a real <b>.html</b> Spark component running on the same runtime
+    you'd use in production. Edit the source and the preview updates as you
+    type.
   </p>
 
   <div class="tut-layout">
@@ -26,7 +26,7 @@
           <li><button :class="l.i === current ? 'lesson on' : 'lesson'" :data-i="l.i" onclick="{select}">{l.i + 1}. {l.title}</button></li>
         </template>
       </ul>
-      <p class="more">Every feature and package — including the build-time ones (prerender, image, SRI, manifest, offline) — runs live in the <a href="#demos">demos section below</a>. Want a blank slate? Open the <a href="{app.base}/playground">Playground</a>.</p>
+      <p class="more">Every feature and package, including the build-time ones (prerender, image, SRI, manifest, offline), has a live demo in the <a href="#demos">demos below</a>. For a blank page, open the <a href="{app.base}/playground">Playground</a>.</p>
     </nav>
 
     <div class="work">
@@ -39,12 +39,12 @@
           <p class="pane-tag">lesson-{current + 1}.html — edit me</p>
           <textarea class="editor" bind:value="source" oninput="{schedule}" spellcheck="false" autocomplete="off"></textarea>
           <div class="btns">
-            <button class="run" onclick="{run}">Run ⚡</button>
+            <button class="run" onclick="{run}">Run</button>
             <button class="reset" onclick="{reset}">Reset</button>
           </div>
         </div>
         <div class="preview-col">
-          <p class="pane-tag">● live preview — the component above, mounted for real</p>
+          <p class="pane-tag">● live preview of the component above</p>
           <p class="err" :hidden="!error">✘ {error}</p>
           <div class="preview" id="tut-preview" spark-ignore></div>
         </div>

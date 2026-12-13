@@ -5,7 +5,7 @@
     "ssr",
     "prerender"
   ],
-  "description": "spark-html-websocket turns a socket into a store: declare it like a route, read {prices.data} like any state, prices.send() to publish. Reconnects with backoff; status rides the store.",
+  "description": "spark-html-websocket turns a socket into a store. Declare it like a route, read {prices.data} like any other state and call prices.send() to publish. It reconnects with backoff, and the store has the connection status.",
   "check": {
     "type": "parse"
   }

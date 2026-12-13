@@ -31,24 +31,24 @@
 
   <main>
     <h1>Spark documentation</h1>
-    <p class="intro">Everything you need to hand-craft web apps with Spark — single-file HTML components with reactivity, props, and shared stores. No compiler, no virtual DOM: the code you write yourself is the code that runs.</p>
+    <p class="intro">How to build web apps with Spark: reactive components written as plain HTML files, with props and shared stores. There's no compiler and no virtual DOM, so the code you write is the code that runs.</p>
 
     <h2 id="concept">The concept</h2>
-    <p>Most modern frameworks place a toolchain between you and the browser: code is compiled from an invented dialect, UI updates flow through a virtual representation of the DOM, and shipping requires a build pipeline. Each layer adds power — and adds something to install, learn, debug, and keep upgraded.</p>
-    <p>Spark inverts the trade. A component is a plain HTML file the browser receives unmodified. State is ordinary variables; reactivity comes from intercepting assignments, not from re-rendering and diffing a copy of your UI. The runtime patches the real DOM directly and is small enough to read in one sitting. The result: no build step to maintain, nothing proprietary in your source, a mental model that is just HTML plus JavaScript, and components that stay readable in view-source forever.</p>
-    <p>This is a deliberate scope, not a missing roadmap — Spark targets the very large class of sites and apps that need interactivity, components, and shared state without a compiler's ceiling of complexity.</p>
-    <p>It's also a deliberate audience. In a world where AI generates ever more of the web, Spark is built for the people who love hand-writing theirs — every abstraction it skips is one you don't have to hand over. The whole surface fits in your head: what you type is what ships, and what ships is what you can read back, byte for byte.</p>
+    <p>Most frameworks put a toolchain between you and the browser. You write in a dialect that gets compiled, updates go through a virtual copy of the DOM, and shipping needs a build. Each layer adds something, and each one is also something to install, learn, debug and keep up to date.</p>
+    <p>Spark makes the opposite trade. A component is an HTML file that reaches the browser unchanged. State is plain variables, and reactivity comes from catching assignments, not from re-rendering a copy of the UI and comparing. The runtime updates the real DOM directly and is small enough to read in one sitting. So there's no build to maintain, nothing proprietary in your source, and nothing to learn beyond HTML and JavaScript. Your components still read fine in view-source years later.</p>
+    <p>This scope is on purpose. Spark is for the many sites and apps that need interactivity, components and shared state, but not the complexity that comes with a compiler.</p>
+    <p>The audience is on purpose too. As AI writes more of the web, Spark is for people who like to write theirs by hand. Each layer it leaves out is one less thing you have to hand over. You can keep the whole thing in your head: what you type is what ships, and you can read back what ships.</p>
 
     <h2 id="install">Installation</h2>
-    <p>Scaffold a complete, ready-to-run app (Bun dev server + the Spark runtime + a live welcome screen) in one command:</p>
+    <p>Create a complete app (Bun dev server, the Spark runtime and a welcome screen) with one command:</p>
     <pre spark-ignore>bunx create-spark-html-app@latest yourapp</pre>
     <p>Then <code>cd yourapp &amp;&amp; bun install &amp;&amp; bun dev</code>. Or add Spark to an existing project:</p>
     <pre spark-ignore>bun add spark-html
 bun add -d spark-html-bun</pre>
-    <p>Spark is a runtime library plus an optional Bun-powered dev server and build (<code>spark-html-bun</code>). There is no compile step — component files are fetched and booted in the browser.</p>
+    <p>Spark is a runtime library, plus an optional dev server and build tool that run on Bun (<code>spark-html-bun</code>). Nothing is compiled. Component files are fetched and started in the browser.</p>
 
     <h3 id="no-build">No build, no install</h3>
-    <p>Because components are fetched at runtime and the runtime is a single ES module, you can use Spark with <strong>zero tooling</strong> — straight from a CDN with an import map. No install, no bundler, no compiler:</p>
+    <p>Because components are fetched at runtime and the runtime is one ES module, you can use Spark without any tooling, straight from a CDN with an import map. Nothing to install, bundle or compile:</p>
     <pre spark-ignore>&lt;script type="importmap"&gt;
   { "imports": { "spark-html": "https://esm.sh/spark-html@1" } }
 &lt;/script&gt;
@@ -59,9 +59,9 @@ bun add -d spark-html-bun</pre>
   import { mount } from 'spark-html';
   mount();
 &lt;/script&gt;</pre>
-    <p>Serve the folder with any static server (<code>bunx serve</code>, <code>python3 -m http.server</code>) and open it — that's the whole toolchain. Components are just files at a URL, so you can even import one straight from a CDN or another repo:</p>
+    <p>Serve the folder with any static server (<code>bunx serve</code>, <code>python3 -m http.server</code>) and open it. Components are files at a URL, so you can also import one from a CDN or another repo:</p>
     <pre spark-ignore>&lt;div import="https://cdn.jsdelivr.net/gh/you/repo/card.html"&gt;&lt;/div&gt;</pre>
-    <p class="note">This is Spark's sharpest edge: the file you ship is the file that runs, and "install" can be a single <code>&lt;script&gt;</code> tag. A complete runnable example lives in <code>examples/no-build</code>, and the home page's <strong>URL import</strong> tab fetches a component from a CDN live.</p>
+    <p class="note">The file you ship is the file that runs, and installing Spark can be a single <code>&lt;script&gt;</code> tag. There's a complete example in <code>examples/no-build</code>, and the <strong>URL import</strong> tab on the home page loads a component from a CDN.</p>
 
     <h2 id="components">Components</h2>
     <p>A component is a plain <code>.html</code> file containing markup, an optional <code>&lt;script&gt;</code>, and an optional <code>&lt;style&gt;</code>:</p>
@@ -77,50 +77,50 @@ bun add -d spark-html-bun</pre>
 &lt;/style&gt;</pre>
     <p>Use it anywhere with an import placeholder. The path resolves relative to the served root; the <code>.html</code> extension is optional:</p>
     <pre spark-ignore>&lt;div import="components/welcome"&gt;&lt;/div&gt;</pre>
-    <p>Every top-level <code>let</code>, <code>const</code>, <code>var</code>, and <code>function</code> in the script becomes reactive component state. Assigning to a variable re-patches the component's DOM — that's the whole reactivity model.</p>
-    <p>Styles are automatically scoped to the component by a small CSS parser: selectors inside <code>@media</code> and <code>@supports</code> are scoped too (so responsive overrides just work), while <code>@keyframes</code> and <code>@font-face</code> are left untouched. Use <code>:global(selector)</code> to opt out for resets and page-level rules — it works anywhere in a selector, e.g. <code>:global(.theme-dark) .card</code>.</p>
+    <p>Every top-level <code>let</code>, <code>const</code>, <code>var</code> and <code>function</code> in the script becomes component state. Assigning to a variable updates the component's DOM. That's the whole reactivity model.</p>
+    <p>Styles are scoped to the component by a small CSS parser. Selectors inside <code>@media</code> and <code>@supports</code> are scoped too, so responsive rules work as expected, and <code>@keyframes</code> and <code>@font-face</code> are left alone. Use <code>:global(selector)</code> for resets and page-wide rules. It works anywhere in a selector, e.g. <code>:global(.theme-dark) .card</code>.</p>
 
     <h2 id="syntax">Template syntax</h2>
     <table>
       <tr><th>Feature</th><th>Syntax</th></tr>
       <tr><td>Text binding</td><td><code>&lt;p&gt;Hello {name}&lt;/p&gt;</code></td></tr>
       <tr><td>Expressions</td><td><code>{price * qty}</code> &nbsp; <code>{ok ? 'yes' : 'no'}</code></td></tr>
-      <tr><td>Events</td><td><code>&lt;button onclick={add}&gt;</code> — handler receives the DOM event</td></tr>
-      <tr><td>Dynamic attributes</td><td><code>&lt;button :disabled="count &gt;= 10"&gt;</code> — booleans toggle, others set</td></tr>
+      <tr><td>Events</td><td><code>&lt;button onclick={add}&gt;</code>; the handler gets the DOM event</td></tr>
+      <tr><td>Dynamic attributes</td><td><code>&lt;button :disabled="count &gt;= 10"&gt;</code>; booleans add or remove the attribute, other values set it</td></tr>
       <tr><td>Attribute interpolation</td><td><code>&lt;input value="{draft}"&gt;</code></td></tr>
       <tr><td>Loops</td><td><code>&lt;template each="todo in todos"&gt;…&lt;/template&gt;</code></td></tr>
       <tr><td>Loops with index</td><td><code>&lt;template each="todo, i in todos"&gt;…&lt;/template&gt;</code></td></tr>
-      <tr><td>Keyed loops</td><td><code>&lt;template each="row in rows" key="row.id"&gt;…&lt;/template&gt;</code> — reuse nodes by identity across reorders</td></tr>
+      <tr><td>Keyed loops</td><td><code>&lt;template each="row in rows" key="row.id"&gt;…&lt;/template&gt;</code>; rows keep their nodes when the list is reordered</td></tr>
       <tr><td>Conditional display</td><td><code>&lt;div :hidden="!show"&gt;</code></td></tr>
       <tr><td>Dynamic class</td><td><code>&lt;li :class="done ? 'item done' : 'item'"&gt;</code></td></tr>
       <tr><td>Two-way binding</td><td><code>bind:value</code> (text, number, <code>&lt;select&gt;</code>, contenteditable), <code>bind:checked</code> (checkbox), <code>bind:group</code> (radio)</td></tr>
-      <tr><td>Conditional blocks</td><td><code>&lt;template if="show"&gt;…&lt;/template&gt;</code> — nodes enter/leave the DOM</td></tr>
-      <tr><td>Else branches</td><td><code>&lt;template else-if="…"&gt;</code> / <code>&lt;template else&gt;</code> — chained directly after an <code>if</code>; the first truthy branch renders</td></tr>
-      <tr><td>Async blocks</td><td><code>&lt;template await="promise"&gt;…&lt;/template&gt;</code> — pending / then / catch</td></tr>
-      <tr><td>Name the awaited value</td><td><code>&lt;template await="load(id)" as="user"&gt;</code> — use <code>{user.name}</code> instead of <code>{await.name}</code></td></tr>
-      <tr><td>Slots</td><td><code>&lt;slot&gt;&lt;/slot&gt;</code> &nbsp; <code>&lt;slot name="title"&gt;&lt;/slot&gt;</code> — project caller content</td></tr>
-      <tr><td>Escape hatch</td><td><code>&lt;pre spark-ignore&gt;</code> — subtree is never patched; literal <code>{braces}</code> survive</td></tr>
+      <tr><td>Conditional blocks</td><td><code>&lt;template if="show"&gt;…&lt;/template&gt;</code>; the content is added to or removed from the DOM</td></tr>
+      <tr><td>Else branches</td><td><code>&lt;template else-if="…"&gt;</code> / <code>&lt;template else&gt;</code>, placed right after an <code>if</code>; the first true branch renders</td></tr>
+      <tr><td>Async blocks</td><td><code>&lt;template await="promise"&gt;…&lt;/template&gt;</code>; pending, then and catch states</td></tr>
+      <tr><td>Name the awaited value</td><td><code>&lt;template await="load(id)" as="user"&gt;</code>; write <code>{user.name}</code> instead of <code>{await.name}</code></td></tr>
+      <tr><td>Slots</td><td><code>&lt;slot&gt;&lt;/slot&gt;</code> &nbsp; <code>&lt;slot name="title"&gt;&lt;/slot&gt;</code>; shows content passed in by the caller</td></tr>
+      <tr><td>Escape hatch</td><td><code>&lt;pre spark-ignore&gt;</code>; Spark leaves the subtree alone, so literal <code>{braces}</code> stay</td></tr>
     </table>
-    <p class="note">Loops live on <code>&lt;template&gt;</code> so they're valid HTML anywhere — including inside <code>&lt;ul&gt;</code> and <code>&lt;table&gt;</code>. Loops <strong>reconcile</strong> rather than rebuild — existing rows keep their DOM nodes (and focus, scroll, and CSS transitions) across updates, so you can safely place a <code>bind:value</code> input inside a loop. Add <code>key="…"</code> when items reorder, to reuse nodes by identity.</p>
+    <p class="note">Loops go on <code>&lt;template&gt;</code> so they're valid HTML anywhere, including inside <code>&lt;ul&gt;</code> and <code>&lt;table&gt;</code>. Loops update existing rows instead of rebuilding them, so rows keep their DOM nodes (and focus, scroll position and CSS transitions). That means a <code>bind:value</code> input inside a loop is safe. Add <code>key="…"</code> when items can reorder, so nodes follow their item.</p>
 
     <h3 id="literal-braces">Literal braces</h3>
-    <p>Spark reads <code>{…}</code> in any text as an expression. To show a literal brace, <strong>escape it with a backslash</strong> — <code>\{</code> and <code>\}</code>:</p>
+    <p>Spark reads <code>{…}</code> in any text as an expression. To show a literal brace, escape it with a backslash: <code>\{</code> and <code>\}</code>.</p>
     <pre spark-ignore>&lt;p&gt;press \{enter\} to submit&lt;/p&gt;   &lt;!-- renders: press {enter} to submit --&gt;</pre>
-    <p>HTML entities like <code>&amp;#123;</code> do <em>not</em> work — the browser decodes them back to <code>{</code> before Spark sees the text. For a whole block of literal content (code samples, docs), use the <code>spark-ignore</code> attribute so Spark skips the subtree entirely:</p>
+    <p>HTML entities like <code>&amp;#123;</code> don't work, because the browser turns them back into <code>{</code> before Spark sees the text. For a whole block of literal content (code samples, docs), add the <code>spark-ignore</code> attribute and Spark skips that subtree:</p>
     <pre spark-ignore>&lt;pre spark-ignore&gt;
   function greet() { return `Hi ${name}`; }
 &lt;/pre&gt;</pre>
     <p class="note">A string expression also works for one-off braces: <code>{'{'}</code> renders <code>{</code>. The backslash escape is usually cleaner in prose.</p>
 
     <h3 id="conditionals">Conditional chains (<code>if</code> / <code>else-if</code> / <code>else</code>)</h3>
-    <p>Consecutive sibling templates form a chain: one <code>if</code> head, any number of <code>else-if</code> branches, and an optional bare <code>else</code>. Exactly one branch renders — the first whose expression is truthy, or the <code>else</code> when none is:</p>
+    <p>Templates placed one after another form a chain: one <code>if</code>, any number of <code>else-if</code> branches and an optional <code>else</code>. Only one branch renders: the first whose expression is true, or the <code>else</code> if none is:</p>
     <pre spark-ignore>&lt;template if="score &gt; 90"&gt;&lt;p&gt;Excellent&lt;/p&gt;&lt;/template&gt;
 &lt;template else-if="score &gt; 60"&gt;&lt;p&gt;Passed&lt;/p&gt;&lt;/template&gt;
 &lt;template else&gt;&lt;p&gt;Try again&lt;/p&gt;&lt;/template&gt;</pre>
-    <p class="note">Branches must follow each other directly (whitespace and comments between are fine — other content breaks the chain). Expressions short-circuit like real <code>if</code>/<code>else</code>: branches after the active one aren't evaluated. Works inside <code>each</code> rows, nested chains, and with <a href="#prerender">prerender</a> and enter/leave transitions (spark-html-motion) like a plain <code>if</code>.</p>
+    <p class="note">The branches have to follow each other directly (whitespace and comments in between are fine; anything else breaks the chain). As with a real <code>if</code>/<code>else</code>, branches after the active one aren't evaluated. Chains work inside <code>each</code> rows, nested in each other, with <a href="#prerender">prerender</a> and with enter/leave transitions (spark-html-motion), the same as a plain <code>if</code>.</p>
 
     <h3 id="async">Async blocks (<code>&lt;template await&gt;</code>)</h3>
-    <p>Render a promise declaratively — loading, resolved, and error states — with no manual flags:</p>
+    <p>Show the loading, success and error states of a promise without managing flags yourself:</p>
     <pre spark-ignore>&lt;template await="loadUser(id)"&gt;
   &lt;p&gt;Loading…&lt;/p&gt;                                &lt;!-- pending --&gt;
   &lt;template then&gt; &lt;h1&gt;Hi {await.name}&lt;/h1&gt; &lt;/template&gt;  &lt;!-- resolved --&gt;
@@ -132,25 +132,25 @@ bun add -d spark-html-bun</pre>
   &lt;template then&gt;  &lt;h1&gt;Hi {user.name}&lt;/h1&gt;          &lt;/template&gt;
   &lt;template catch&gt; &lt;p&gt;Failed: {user.message}&lt;/p&gt;   &lt;/template&gt;
 &lt;/template&gt;</pre>
-    <p>The expression is <strong>reactive</strong> — re-evaluated when state changes, cancelling the prior promise. Use <code>await="once(expr)"</code> to fire on mount only (no re-evaluation). A plain (non-promise) value renders the <code>then</code> branch immediately. The <code>spark-prerender</code> build tool waits for the promise to settle before writing the output, so async data lands in the HTML.</p>
+    <p>The expression is reactive. When state it reads changes, it runs again and the old promise is dropped. Use <code>await="once(expr)"</code> to run it only when the component mounts. A value that isn't a promise renders the <code>then</code> branch straight away. <code>spark-prerender</code> waits for the promise before writing its output, so async data ends up in the HTML.</p>
 
     <h2 id="slots">Slots</h2>
-    <p>Slots let a component wrap content the <em>caller</em> provides — the key to reusable wrappers like cards, modals, and layouts. A component marks insertion points with the real <code>&lt;slot&gt;</code> element:</p>
+    <p>Slots let a component wrap content that the <em>caller</em> provides, which is what you need for cards, modals and layouts. A component marks where content goes with a real <code>&lt;slot&gt;</code> element:</p>
     <pre spark-ignore>&lt;!-- components/card.html --&gt;
 &lt;article class="card"&gt;
   &lt;header&gt;&lt;slot name="title"&gt;Untitled&lt;/slot&gt;&lt;/header&gt;
   &lt;div class="body"&gt;&lt;slot&gt;Nothing here yet.&lt;/slot&gt;&lt;/div&gt;
 &lt;/article&gt;</pre>
-    <p>Whatever you write between the import tags is projected in — targeted by <code>slot="name"</code>, with everything else filling the default slot:</p>
+    <p>Whatever you put between the import tags goes into the slots: elements with <code>slot="name"</code> go to that slot, and everything else goes to the default slot:</p>
     <pre spark-ignore>&lt;div import="components/card"&gt;
   &lt;span slot="title"&gt;{heading}&lt;/span&gt;
   &lt;p&gt;Hello {user.name} — you have {count} messages.&lt;/p&gt;
   &lt;button onclick="{refresh}"&gt;Refresh&lt;/button&gt;
 &lt;/div&gt;</pre>
-    <p class="note">Projected content keeps the <strong>parent's</strong> scope: its <code>{interpolations}</code>, <code>bind:</code>, and <code>onclick</code> handlers resolve where you wrote them, and stay reactive to the parent. A <code>&lt;slot&gt;</code> with no provided content renders its own children as fallback.</p>
+    <p class="note">Slotted content keeps the <strong>parent's</strong> scope. Its <code>{interpolations}</code>, <code>bind:</code> and <code>onclick</code> handlers refer to the parent's variables and update with the parent. A <code>&lt;slot&gt;</code> that gets no content renders its own children instead.</p>
 
     <h2 id="reactive">Reactive statements &amp; lifecycle</h2>
-    <p>Derive values with <code>$:</code> — they re-run automatically whenever component state changes:</p>
+    <p>Derive values with <code>$:</code>. They run again whenever the state they use changes:</p>
     <pre spark-ignore>&lt;p&gt;{count} doubled is {doubled} — that's {label}&lt;/p&gt;
 
 &lt;script&gt;
@@ -158,8 +158,8 @@ bun add -d spark-html-bun</pre>
   $: doubled = count * 2;
   $: label = doubled &gt; 8 ? 'big' : 'small';
 &lt;/script&gt;</pre>
-    <p class="note">A <code>$:</code> statement can span multiple lines — a ternary, a chained call, or a callback broken across lines all work.</p>
-    <p>Run code after the component is in the DOM with the <code>onMount</code> builtin. Return a function to register a cleanup hook — it runs when the component leaves the DOM (removed by an <code>if</code>/<code>each</code> block, or via <code>unmount()</code>):</p>
+    <p class="note">A <code>$:</code> statement can span several lines: a ternary, a chained call or a callback split across lines all work.</p>
+    <p>Run code once the component is in the DOM with <code>onMount</code>. Return a function to clean up. It runs when the component leaves the DOM (removed by an <code>if</code> or <code>each</code> block, or by <code>unmount()</code>):</p>
     <pre spark-ignore>&lt;script&gt;
   let data = [];
   onMount(async () =&gt; {
@@ -168,10 +168,10 @@ bun add -d spark-html-bun</pre>
     return () =&gt; clearInterval(id);   // cleanup on unmount
   });
 &lt;/script&gt;</pre>
-    <p class="note">Updates are <strong>batched</strong>: several assignments in one event handler (and all <code>$:</code> recomputations) collapse into a single DOM patch on the next microtask, so a handler that touches ten variables still patches once.</p>
+    <p class="note">Updates are batched. Several assignments in one handler (and all the <code>$:</code> statements they trigger) become one DOM update on the next microtask, so a handler that changes ten variables still updates once.</p>
 
     <h2 id="imports">JS imports</h2>
-    <p>Use standard <code>import</code> statements directly inside a component's <code>&lt;script&gt;</code> tag. Spark lifts them out and replays them as dynamic <code>import()</code> calls resolved relative to the component file — no bundler needed:</p>
+    <p>You can use normal <code>import</code> statements inside a component's <code>&lt;script&gt;</code>. Spark moves them out and runs them as dynamic <code>import()</code> calls, relative to the component file. No bundler needed:</p>
     <pre spark-ignore>&lt;!-- components/user-card.html --&gt;
 &lt;h2&gt;{greeting}&lt;/h2&gt;
 
@@ -180,7 +180,7 @@ bun add -d spark-html-bun</pre>
   let name = 'spark';
   let greeting = `Hello, ${capitalize(name)}!`;
 &lt;/script&gt;</pre>
-    <p>All import forms work: named (with aliases), default, namespace, and side-effect:</p>
+    <p>Every form of import works: named (with aliases), default, namespace and side-effect:</p>
     <pre spark-ignore>&lt;script&gt;
   import utils from '../lib/utils.js';            // default
   import { add, multiply } from '../lib/math.js'; // named
@@ -188,8 +188,8 @@ bun add -d spark-html-bun</pre>
   import * as api from '../lib/api.js';           // namespace
   import '../lib/setup.js';                       // side-effect
 &lt;/script&gt;</pre>
-    <p>Relative (<code>./</code>, <code>../</code>) and root-absolute (<code>/lib/…</code>) paths resolve against the <em>component file's</em> URL, not the page. Bare specifiers (<code>import confetti from 'canvas-confetti'</code>) are left to the browser, so an <a href="#no-build">import map</a> resolves them — still no build step.</p>
-    <p>Imports work with <code>$:</code>, props, and everything else — imported functions are just regular JavaScript, and imported values live in component state:</p>
+    <p>Relative paths (<code>./</code>, <code>../</code>) and root paths (<code>/lib/…</code>) are resolved against the <em>component file's</em> URL, not the page's. Bare specifiers (<code>import confetti from 'canvas-confetti'</code>) are left to the browser, so an <a href="#no-build">import map</a> resolves them, still without a build step.</p>
+    <p>Imports work with <code>$:</code>, props and everything else. Imported functions are normal JavaScript, and imported values are part of the component's state:</p>
     <pre spark-ignore>&lt;script&gt;
   import { multiply, factorial } from '../lib/math.js';
   export let a = 6;
@@ -202,7 +202,7 @@ bun add -d spark-html-bun</pre>
   import { fetchGreeting } from '../lib/api.js';
   let data = await fetchGreeting('Spark');
 &lt;/script&gt;</pre>
-    <p class="note">Components stay <strong>flash-free</strong>: a component with imports is revealed only after its modules load, and <code>mount()</code> resolves when everything is booted. During <a href="#prerender">prerender</a>, imports execute for real (loaded from disk with Node's module loader), so the prerendered HTML contains the actual computed values.</p>
+    <p class="note">A component with imports is only shown once its modules have loaded, so nothing flashes, and <code>mount()</code> resolves when every component is ready. During <a href="#prerender">prerender</a>, imports really run (loaded from disk with Node's module loader), so the prerendered HTML has the real values.</p>
 
     <h2 id="props">Props</h2>
     <p>Declare props with <code>export let</code>. The value after <code>=</code> is the default:</p>
@@ -216,19 +216,19 @@ bun add -d spark-html-bun</pre>
 &lt;/script&gt;</pre>
     <p>Pass props as attributes on the import placeholder:</p>
     <pre spark-ignore>&lt;div import="components/profile" user="Ada Lovelace" age="36" admin&gt;&lt;/div&gt;</pre>
-    <p>Attribute values are coerced: <code>"36"</code> becomes the number <code>36</code>, <code>"true"</code>/<code>"false"</code> become booleans, a bare attribute becomes <code>true</code>, and valid JSON (<code>items='["a","b"]'</code>) is parsed. Anything else stays a string. A placeholder that no component wrote — the page's own HTML, or what spark-ssr and spark-prerender send for a page that does not hydrate — has no scope to evaluate in, so its attribute text is always the value: an object or an array written there as JSON arrives as the object or the array.</p>
-    <p class="note">Variables declared with plain <code>let</code> are private — attributes cannot override them. <code>class</code> and <code>id</code> on the placeholder keep their normal HTML meaning and are copied to the component's host element instead of becoming props.</p>
-    <p>Props are reactive: a whole-value <code>total="{cart.total}"</code> keeps its type, mixed text like <code>label="Item {n}"</code> re-interpolates, and both update wherever the placeholder sits — inside a wrapper, a loop row, an <code>if</code> block or another component's slot. They are evaluated in the scope that wrote them, so a loop variable works: <code>&lt;div import="item" todo="{t}"&gt;</code>. <code>props</code> is the live object of everything passed (also in script-less components).</p>
-    <p class="note"><code>name</code> is reserved on a placeholder — it is the component's identity attribute, not a prop (Spark warns if you pass one). And props arrive <em>after</em> the component's <code>&lt;script&gt;</code> has run once, so a plain <code>let total = items.length</code> sees the default; derive from props with <code>$: total = items.length</code>.</p>
+    <p>Attribute values are converted: <code>"36"</code> becomes the number <code>36</code>, <code>"true"</code> and <code>"false"</code> become booleans, an attribute with no value becomes <code>true</code>, and valid JSON (<code>items='["a","b"]'</code>) is parsed. Anything else stays a string. A placeholder that no component wrote (the page's own HTML, or what spark-ssr and spark-prerender send for a page that doesn't hydrate) has no scope to evaluate in, so its attribute text is always the value. An object or array written there as JSON arrives as that object or array.</p>
+    <p class="note">Variables declared with a plain <code>let</code> are private, and attributes can't override them. <code>class</code> and <code>id</code> on the placeholder keep their normal HTML meaning and are copied to the component's host element instead of becoming props.</p>
+    <p>Props update when their source changes. <code>total="{cart.total}"</code> passes the value with its type, and <code>label="Item {n}"</code> passes a string that's rebuilt when <code>n</code> changes. This works wherever the placeholder is: inside another element, a loop row, an <code>if</code> block or a slot. Props are evaluated in the scope that wrote them, so loop variables work: <code>&lt;div import="item" todo="{t}"&gt;</code>. <code>props</code> holds everything that was passed (also in components without a script).</p>
+    <p class="note">Don't use <code>name</code> as a prop. On a placeholder it's the component's identity, and Spark warns if you pass it. Also, props are applied <em>after</em> the component's <code>&lt;script&gt;</code> has run once, so a plain <code>let total = items.length</code> sees the default. Write <code>$: total = items.length</code> instead.</p>
 
     <h2 id="stores">Stores</h2>
-    <p>Stores are named, shared, reactive objects — the way separate components talk to each other. Create them in app code before mounting:</p>
+    <p>Stores are named, shared, reactive objects. They're how separate components share state. Create them in your app code before mounting:</p>
     <pre spark-ignore>// main.js
 import { mount, store } from 'spark-html';
 
 store('cart', { items: [], total: 0 });
 mount();</pre>
-    <p>Subscribe from any component with the <code>useStore</code> builtin (available in every component script, no import needed):</p>
+    <p>Use one from any component with <code>useStore</code>, which is available in every component script without an import:</p>
     <pre spark-ignore>&lt;p&gt;{cart.items.length} items — ${cart.total}&lt;/p&gt;
 
 &lt;script&gt;
@@ -239,10 +239,10 @@ mount();</pre>
     cart.total = cart.total + price;
   }
 &lt;/script&gt;</pre>
-    <p>Every property assignment on a store re-patches all subscribed components. Subscriptions are cleaned up automatically for components no longer in the DOM.</p>
+    <p>Every change to a store updates all the components that use it. Components that leave the DOM stop listening automatically.</p>
 
     <h3 id="derived">Derived stores</h3>
-    <p><code>derived(name, deps, compute)</code> is a <strong>read-only</strong> store computed from other stores — the cross-component answer to a component-local <code>$:</code>. It recomputes when any source changes and only notifies subscribers when a key actually changes (memoized):</p>
+    <p><code>derived(name, deps, compute)</code> is a read-only store computed from other stores, like a <code>$:</code> that several components can share. It recomputes when a source changes and only notifies when a value actually changed:</p>
     <pre spark-ignore>// main.js
 import { store, derived } from 'spark-html';
 
@@ -251,12 +251,12 @@ derived('cartTotal', ['cart'], (cart) =&gt; ({
   count: cart.items.length,
   total: cart.items.reduce((s, i) =&gt; s + i.price, 0),
 }));</pre>
-    <p>Read it like any store. <code>compute</code> returns an object whose keys become the derived state; derived stores may even depend on other derived stores. Mutate a <em>source</em> store, never the derived proxy.</p>
+    <p>Read it like any other store. <code>compute</code> returns an object, and its keys become the derived state. A derived store can depend on other derived stores. Change the <em>source</em> stores, never the derived one.</p>
     <pre spark-ignore>&lt;p&gt;{summary.count} items — ${summary.total}&lt;/p&gt;
 &lt;script&gt;const summary = useStore('cartTotal');&lt;/script&gt;</pre>
 
     <h2 id="forms">Forms</h2>
-    <p><code>bind:form="name"</code> on a <code>&lt;form&gt;</code> creates a reactive <code>name</code> object — <code>{ valid, errors, values, pending, submitted, error }</code> — driven by <strong>native HTML constraint validation</strong> (<code>required</code>, <code>type="email"</code>, <code>pattern</code>, <code>minlength</code>…). Submit is auto-<code>preventDefault</code>'d; an async <code>onsubmit</code> handler is awaited with <code>pending</code> and a rejection is caught into <code>error</code>. No manual flags:</p>
+    <p><code>bind:form="name"</code> on a <code>&lt;form&gt;</code> creates an object called <code>name</code> with <code>{ valid, errors, values, pending, submitted, error }</code>, based on the browser's built-in validation (<code>required</code>, <code>type="email"</code>, <code>pattern</code>, <code>minlength</code>…). Spark calls <code>preventDefault</code> on submit. If your <code>onsubmit</code> handler is async, <code>pending</code> is set while it runs and a rejection ends up in <code>error</code>:</p>
     <pre spark-ignore>&lt;form bind:form="f" onsubmit={save} novalidate&gt;
   &lt;input name="email" type="email" required bind:value="email" /&gt;
   &lt;p :hidden="!(f.submitted &amp;&amp; f.errors.email)"&gt;{f.errors.email}&lt;/p&gt;
@@ -270,10 +270,10 @@ derived('cartTotal', ['cart'], (cart) =&gt; ({
   let email = '';
   async function save() { await api.signup(email); }  // f.pending wraps this
 &lt;/script&gt;</pre>
-    <p>A plain <code>onsubmit={…}</code> on a <code>&lt;form&gt;</code> (without <code>bind:form</code>) is auto-<code>preventDefault</code>'d too — no accidental full-page navigation.</p>
+    <p>A plain <code>onsubmit={…}</code> on a <code>&lt;form&gt;</code> (without <code>bind:form</code>) also gets <code>preventDefault</code>, so the page doesn't navigate by accident.</p>
 
     <h3 id="query">Async data</h3>
-    <p>For data fetching, the optional <code>spark-html-query</code> package adds a <strong>self-fetching store</strong> on top of <code>store()</code> — <code>loading</code> / <code>error</code> / <code>data</code> / <code>fetching</code> / <code>refetch</code> / <code>mutate</code> — read with the same <code>useStore</code>:</p>
+    <p>For fetching data, the optional <code>spark-html-query</code> package gives you a store that fetches its own data, with <code>loading</code>, <code>error</code>, <code>data</code>, <code>fetching</code>, <code>refetch</code> and <code>mutate</code>. You read it with <code>useStore</code> as usual:</p>
     <pre spark-ignore>// main.js
 import { query } from 'spark-html-query';
 query('user', () =&gt; fetch('/api/user').then((r) =&gt; r.json()));</pre>
@@ -281,23 +281,23 @@ query('user', () =&gt; fetch('/api/user').then((r) =&gt; r.json()));</pre>
 &lt;h1 :hidden="user.loading"&gt;{user.data?.name}&lt;/h1&gt;
 &lt;button onclick="{user.refetch}"&gt;Reload&lt;/button&gt;
 &lt;script&gt;const user = useStore('user');&lt;/script&gt;</pre>
-    <p>It pairs with <code>derived()</code> — shape a query into exactly what a view needs, memoized, and it updates as the request settles.</p>
+    <p>Combine it with <code>derived()</code> to shape a query into what a view needs. It updates when the request finishes.</p>
 
     <h2 id="api">JavaScript API</h2>
     <table>
       <tr><th>Export</th><th>Description</th></tr>
       <tr><td><code>mount(root?)</code></td><td>Resolve imports and boot all components. <code>root</code> is a selector or element; defaults to <code>document.body</code>. Returns a promise.</td></tr>
-      <tr><td><code>unmount(el)</code></td><td>Tear down a mounted subtree: run its <code>onMount</code> cleanups and drop its store subscriptions. Call before removing a component you mounted imperatively.</td></tr>
+      <tr><td><code>unmount(el)</code></td><td>Remove a mounted subtree: runs its <code>onMount</code> cleanups and drops its store subscriptions. Call it before removing a component you mounted yourself.</td></tr>
       <tr><td><code>store(name, initial?)</code></td><td>Create (or retrieve) a named store. Returns the reactive store object.</td></tr>
       <tr><td><code>derived(name, deps, compute)</code></td><td>Create a read-only store computed from other stores (by name). Recomputes on source change, memoized per key. Returns the derived store object.</td></tr>
-      <tr><td><code>component(name, source)</code></td><td>Register a component from a source string instead of a file. <code>&lt;div import="name"&gt;</code> then resolves to it — useful for tests and inline components.</td></tr>
+      <tr><td><code>component(name, source)</code></td><td>Register a component from a string instead of a file. <code>&lt;div import="name"&gt;</code> then uses it. Useful for tests and inline components.</td></tr>
       <tr><td><code>parseSFC(source)</code></td><td>Split component source into <code>{ markup, script, style }</code>.</td></tr>
       <tr><td><code>evaluate(expr, scope)</code> / <code>interpolate(tpl, scope)</code></td><td>The low-level expression engine, exported for testing.</td></tr>
-      <tr><td><code>subscribe(name, fn)</code></td><td>Subscribe to a named store; <code>fn</code> runs on every change. Returns an unsubscribe function. The primitive companion packages build on.</td></tr>
-      <tr><td><code>scopeCss(css, tag)</code></td><td>Scope a stylesheet to a component tag the way the runtime does for a component's <code>&lt;style&gt;</code> — the transform, exposed for tooling.</td></tr>
-      <tr><td><code>lifecycle(hooks)</code></td><td>Register enter/leave hooks that fire as <code>if</code>/<code>each</code> add and remove nodes — the seam animation libraries (e.g. <code>spark-html-motion</code>) hook into.</td></tr>
-      <tr><td><code>inspectStores()</code></td><td>A live snapshot of every named store's state (<code>{ name: state }</code>) for tooling — what <code>spark-html-devtools</code> reads.</td></tr>
-      <tr><td><code>inspect</code> <span title="experimental — may change in a 1.x minor">⚠︎</span></td><td><strong>Experimental.</strong> <code>inspect.deps(node)</code> → a node's tracked dependency keys (<code>Set</code> or <code>null</code>); <code>inspect.scope(el)</code> → a component's reactive scope proxy. The supported window onto the <code>__spark*</code> internals every debugging session uses. Shape may change in a 1.x minor until it settles.</td></tr>
+      <tr><td><code>subscribe(name, fn)</code></td><td>Subscribe to a named store; <code>fn</code> runs on every change. Returns an unsubscribe function. The other Spark packages are built on it.</td></tr>
+      <tr><td><code>scopeCss(css, tag)</code></td><td>Scope a stylesheet to a component tag, the same way the runtime scopes a component's <code>&lt;style&gt;</code>. Exposed for tools.</td></tr>
+      <tr><td><code>lifecycle(hooks)</code></td><td>Register enter and leave hooks that run as <code>if</code> and <code>each</code> add and remove nodes. Animation packages such as <code>spark-html-motion</code> use it.</td></tr>
+      <tr><td><code>inspectStores()</code></td><td>A snapshot of every named store's state (<code>{ name: state }</code>) for tools. <code>spark-html-devtools</code> reads it.</td></tr>
+      <tr><td><code>inspect</code> <span title="experimental, may change in a 1.x minor">⚠︎</span></td><td><strong>Experimental.</strong> <code>inspect.deps(node)</code> returns a node's tracked dependency keys (<code>Set</code> or <code>null</code>); <code>inspect.scope(el)</code> returns a component's reactive scope. This is the supported way to look at Spark's internals when debugging. Its shape may change in a 1.x minor release.</td></tr>
     </table>
     <p>Inside component scripts, the builtins <code>useStore(name)</code> and <code>props</code> (the raw props object) are always in scope.</p>
 
@@ -318,14 +318,14 @@ export default {
   componentsDir: 'components', // where your .html fragments live
   pipeline: [prerender()],     // post-build steps, in order
 };</pre>
-    <p><code>spark-html-bun</code> serves component fragments raw (no HMR script injected into them) and hot-reloads only the edited component, siblings' state preserved. The build bundles your app shell with Bun and runs the pipeline over <code>dist/</code>. Spark itself has no hard dependency on it — any static file server works.</p>
-    <p>Bare imports inside component scripts (<code>import { store } from 'spark-html'</code>) work identically in dev and in the built app: <code>spark build</code> scans every shipped <code>.html</code> for bare specifiers, copies each used package to <code>assets/modules/&lt;pkg&gt;@&lt;version&gt;/</code>, and emits the same import map dev uses — mapped packages stay external to the bundle, so the whole page shares <em>one</em> module instance (never a second copy of the runtime). Pages with no bare component imports build byte-identically to before.</p>
+    <p><code>spark-html-bun</code> serves component files as they are (no reload script is added to them) and hot-reloads only the component you edited, so other components keep their state. The build bundles your app shell with Bun and runs the pipeline over <code>dist/</code>. Spark doesn't require it; any static file server works.</p>
+    <p>Bare imports inside component scripts (<code>import { store } from 'spark-html'</code>) work the same in dev and in the built app. <code>spark build</code> scans every <code>.html</code> it ships for bare specifiers, copies each package used to <code>assets/modules/&lt;pkg&gt;@&lt;version&gt;/</code> and writes the same import map that dev uses. Those packages stay out of the bundle, so the page has <em>one</em> copy of each module (and never a second copy of the runtime). Pages without bare imports in components build exactly as before.</p>
 
     <h2 id="editors">Editor support</h2>
-    <p>Spark components are plain <code>.html</code> files, so they syntax-highlight out of the box. For full <code>{interpolation}</code> highlighting there are extensions for <a href="https://github.com/wilkinnovo/spark-html/tree/main/editors/zed" target="_blank" rel="noopener">Zed</a> and <a href="https://github.com/wilkinnovo/spark-html/tree/main/editors/vscode" target="_blank" rel="noopener">VS Code</a>. <code>spark-html-language-server</code> adds live diagnostics as you type — undefined bindings, unstable prop names, <code>each</code> without <code>key</code>, and (1.4.0) directive typos with the suggested fix (<code>:clas</code> → <code>:class</code>) — the same checks the in-browser dev diagnostics run.</p>
+    <p>Spark components are plain <code>.html</code> files, so editors highlight them already. For <code>{interpolation}</code> highlighting there are extensions for <a href="https://github.com/wilkinnovo/spark-html/tree/main/editors/zed" target="_blank" rel="noopener">Zed</a> and <a href="https://github.com/wilkinnovo/spark-html/tree/main/editors/vscode" target="_blank" rel="noopener">VS Code</a>. <code>spark-html-language-server</code> shows problems as you type: undefined bindings, prop names that won't work, <code>each</code> without <code>key</code>, and (since 1.4.0) misspelled directives with a suggestion (<code>:clas</code> → <code>:class</code>). These are the same checks the in-browser dev diagnostics run.</p>
     <h3 id="zed-format">Format on save (Zed)</h3>
-    <p>Spark mixes HTML-style attributes (<code>:value="x"</code>, <code>onclick="{fn}"</code>) with <code>{interpolations}</code>, and the stock Prettier <code>html</code>/<code>svelte</code> parsers both corrupt that. So Spark ships <a href="https://www.npmjs.com/package/prettier-plugin-spark" target="_blank" rel="noopener"><code>prettier-plugin-spark</code></a> — it formats the <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> blocks and leaves your markup <strong>byte-for-byte</strong> intact, so <code>{…}</code> and <code>onclick="{…}"</code> are never mangled.</p>
-    <p>The Zed extension already declares the parser; enable Prettier + the plugin once in your Zed <code>settings.json</code> (Zed bundles Prettier and installs the plugin for you), and format-on-save just works:</p>
+    <p>Spark mixes HTML-style attributes (<code>:value="x"</code>, <code>onclick="{fn}"</code>) with <code>{interpolations}</code>, and Prettier's built-in <code>html</code> and <code>svelte</code> parsers both break that. So Spark has its own <a href="https://www.npmjs.com/package/prettier-plugin-spark" target="_blank" rel="noopener"><code>prettier-plugin-spark</code></a>. It formats the <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> blocks and leaves your markup exactly as written, so <code>{…}</code> and <code>onclick="{…}"</code> are never changed.</p>
+    <p>The Zed extension already sets the parser. Turn on Prettier and the plugin once in your Zed <code>settings.json</code> (Zed includes Prettier and installs the plugin for you), and components are formatted on save:</p>
     <pre spark-ignore>{
   "languages": {
     "Spark": {
@@ -339,14 +339,14 @@ export default {
     <p>Outside Zed, add the plugin to your <code>.prettierrc</code> with a <code>*.html</code> override that sets <code>"parser": "spark"</code>, then run <code>bunx prettier --write</code>.</p>
 
     <h2 id="how">How it works</h2>
-    <p><strong>1 — Text-level parsing.</strong> When a component is fetched, <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> are extracted from the raw text <em>before</em> the markup ever touches <code>innerHTML</code>. Browsers neuter script tags injected via <code>innerHTML</code>, so DOM-based extraction is unreliable by design — Spark sidesteps the whole class of bugs.</p>
-    <p><strong>2 — Proxy scopes.</strong> The script's top-level declarations are collected, the declarations are rewritten to bare assignments, and the code runs inside <code>with(proxy)</code>. Every assignment hits the proxy's set trap, which re-patches that component's subtree. Objects and arrays read from scope come back wrapped in a thin reactive proxy, so in-place mutation (<code>todos.push(x)</code>, <code>row.done = true</code>) re-renders too — only plain objects/arrays are wrapped, so <code>Date</code>s and class instances are left alone. Window built-ins like <code>name</code> or <code>status</code> can't shadow your state — the scope only claims identifiers your script declared.</p>
-    <p><strong>3 — In-place patching.</strong> Text nodes and attributes cache their original template (and parsed bindings) on first visit, then diff against the interpolated result on every patch. Loops keep one block of nodes per item and reconcile them — reusing nodes in place (by index, or by <code>key</code> when given), creating only what's new and removing only what's gone. No virtual DOM and no full-tree diff — just direct, scoped writes against the real nodes, batched onto a single microtask flush.</p>
-    <p><strong>4 — Only what changed.</strong> A patch does work proportional to the <em>changed</em> state, not the size of the component. Static subtrees (no bindings, loops, conditionals, or nested components) are walked once and then skipped entirely. And while each binding and <code>$:</code> statement is evaluated, the proxy records which scope keys it read — so a plain <code>count++</code> re-evaluates only the bindings and reactive statements that read <code>count</code>. That precision reaches into loops: mutating one row's data (<code>todos[i].done = true</code>) re-walks <em>just that row</em>, not the whole list — a 1,000-row table where one cell changes does one row's work, not a thousand, while a <code>$:</code> aggregate over the list and any direct out-of-loop read stay correct. Changes that still can't be pinned to a row or key — a structural array change (<code>todos.push</code>), a non-loop deep mutation, store notifications, and member-path two-way writes — fall back to a full (still cheap) pass, so the UI is never stale.</p>
-    <p><strong>5 — No flash on load.</strong> A cloak style hides Spark-managed elements until each component is booted, styled, and patched — so the raw <code>{braces}</code> and unstyled markup never flash before the runtime catches up.</p>
+    <p><strong>1. Parsing the text.</strong> When a component is fetched, its <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> are cut out of the raw text <em>before</em> the markup goes into <code>innerHTML</code>. Browsers don't run scripts inserted with <code>innerHTML</code>, so pulling them out of the DOM afterwards doesn't work reliably. Doing it on the text avoids that whole class of bugs.</p>
+    <p><strong>2. Proxy scopes.</strong> The script's top-level declarations are collected and turned into plain assignments, and the code runs inside <code>with(proxy)</code>. Every assignment goes through the proxy's set trap, which updates that component. Objects and arrays read from the scope are wrapped in a thin reactive proxy, so changing them in place (<code>todos.push(x)</code>, <code>row.done = true</code>) also re-renders. Only plain objects and arrays are wrapped; <code>Date</code>s and class instances are left alone. Browser globals like <code>name</code> or <code>status</code> can't hide your state, because the scope only claims names your script declared.</p>
+    <p><strong>3. Updating in place.</strong> On the first visit, text nodes and attributes remember their template and parsed bindings. On each update they compare the new result with what's there. Loops keep one block of nodes per item and reuse them (by index, or by <code>key</code> if you give one), creating only new rows and removing only rows that are gone. There's no virtual DOM and no full-tree diff, just direct writes to the real nodes, batched into one microtask.</p>
+    <p><strong>4. Only what changed.</strong> The work an update does depends on what changed, not on the size of the component. Parts of the template with no bindings, loops, conditionals or nested components are visited once and then skipped. While each binding and <code>$:</code> statement runs, the proxy records which variables it reads, so <code>count++</code> only re-evaluates the bindings and statements that read <code>count</code>. This works inside loops too. Changing one row's data (<code>todos[i].done = true</code>) only revisits that row, so in a 1,000-row table where one cell changes, one row is updated, while a <code>$:</code> total over the list and reads outside the loop stay correct. Changes that can't be traced to a row or a variable (a change to the array itself like <code>todos.push</code>, a deep change outside a loop, store notifications, two-way writes to a nested path) fall back to a full pass, which is still cheap, so the page is never out of date.</p>
+    <p><strong>5. No flash on load.</strong> Spark keeps its elements hidden until each component has started, been styled and rendered, so you never see raw <code>{braces}</code> or unstyled markup.</p>
 
     <h2 id="perf">Performance</h2>
-    <p>Measured, not claimed. Spark runs the <a href="https://github.com/krausest/js-framework-benchmark" target="_blank" rel="noopener">krausest js-framework-benchmark</a> — the industry-standard table every major framework is measured on — against the hand-written <code>vanillajs</code> reference implementation. Spark 1.9.1's numbers, from a paired run in one session (25 iterations, windowed Chromium, official webdriver-ts harness, same machine for both frameworks):</p>
+    <p>These numbers come from the <a href="https://github.com/krausest/js-framework-benchmark" target="_blank" rel="noopener">krausest js-framework-benchmark</a>, the table most frameworks are compared on, measured against its hand-written <code>vanillajs</code> implementation. Spark 1.9.1 and vanilla ran in the same session on the same machine, 25 iterations each, in windowed Chromium with the benchmark's own webdriver-ts harness:</p>
     <table>
       <thead><tr><th>Benchmark</th><th>vanilla (ms)</th><th>spark (ms)</th><th>ratio</th></tr></thead>
       <tbody>
@@ -361,56 +361,57 @@ export default {
         <tr><td>clear (×8)</td><td>29.1</td><td>32.4</td><td>1.11×</td></tr>
       </tbody>
     </table>
-    <p><strong>CPU geomean: 1.170× vanilla — and run memory holds ~1.47× vanilla.</strong> Mutating state in place (<code>rows[i].label += '!'</code>, <code>rows[1] = x</code>) rides the same narrow dirty-key lane as reassignment — the idiomatic style is the fast path. On the scale solidjs.com publishes from the same benchmark, that is past Vue (1.31) and past Angular (1.45) — the reference numbers are cross-machine, so the caveat still attaches — and Spark is the only framework in that neighborhood that ships your HTML untouched: no compiler, no build step, nothing generated. (Per-op numbers wobble in both directions across runs — create 1,000 rows read 1.19× in the 1.8.0 run and 1.28× in this one; remove one read 1.16× then and 1.08× now. The geomean is the currency.) First paint is left out of the table on purpose: the harness takes a single sample per run, and it moves with the display setup more than with the framework — 2.06× in this run, 0.96× in the 1.8.0 run on a different setup, 1.5–2.4× on the CI runner. We published a 0.86× first-paint headline once and retired it; the parity line that replaced it described one setup, so it is retired too. Release over release first paint is level: a headless A/B of 1.8.2, 1.9.0 and 1.9.1 over 60 alternating rounds read 86.5, 86.8 and 87.4 ms. (Honesty notes: this is our local paired run against vanilla on one machine; the upstream submission (PR #2048) is MERGED — spark-html is listed in the official js-framework-benchmark; upstream-published chrome numbers land with their next results run. Method, raw medians, the first-paint audit trail, and the previous runs live in the repo's <code>benchmarks.md</code>.)</p>
-    <p><strong>Against the 1.8.0 run.</strong> No performance work went into 1.9. The geomean read 1.185× then and reads 1.170× now, on a different setup, so the gap is not a claimed gain; the nightly CI gate puts 1.9.1 (1.21×, 1.24×) inside the band 1.8.2 drew over eleven nights (1.19–1.25×). One row did move: select row, 1.18–1.37× on that gate for 1.8.2 and 1.09–1.14× for 1.9.</p>
-    <p>Where the speed comes from: keyed reconciliation that trims the unchanged prefix/suffix and diffs the rest with a longest-increasing-subsequence pass (a swap is 2 DOM moves, not 997), the template's observed dependency graph dispatching a changed key straight to the affected bindings in every row (no per-row bookkeeping at all) — with selection-shaped bindings (<code>key === selected</code>) resolved through a keyed index that touches exactly two rows, not a thousand — rows created 64 at a time from one native clone of a stamped recipe, document-level event delegation for rows (creating 1,000 rows allocates zero listeners and zero handler closures), and a runtime that warms its own row pipeline right after first paint — before your first interaction — so the first real 1,000-row operation runs JIT-warm instead of paying optimizing-compiler time mid-click. All of it internal: five speed programs added zero new concepts and zero API surface, inside a size budget that grew deliberately, is itemized per release, and has been frozen at 18.00 KB since 1.2 — now used to the byte (18,432 of 18,432).</p>
+    <p><strong>CPU geomean: 1.170× vanilla. Run memory: about 1.47× vanilla.</strong> Changing state in place (<code>rows[i].label += '!'</code>, <code>rows[1] = x</code>) is as fast as reassigning it, so the normal way to write Spark is also the fast way. On the table solidjs.com publishes from the same benchmark, Vue is at 1.31 and Angular at 1.45. Those come from a different machine, so treat the comparison as approximate. Single results move around between runs (create 1,000 rows was 1.19× in the 1.8.0 run and 1.28× in this one; remove one was 1.16× then and 1.08× now), which is why the geomean is the number to look at.</p>
+    <p>First paint isn't in the table. The harness takes one sample per run, and the result depends more on the machine's display setup than on the framework: 2.06× in this run, 0.96× in the 1.8.0 run on another machine, 1.5–2.4× on the CI runner. We used to put a first-paint number in the headline and stopped. Between releases it hasn't changed: a headless A/B of 1.8.2, 1.9.0 and 1.9.1 over 60 alternating rounds measured 86.5, 86.8 and 87.4 ms. These are our own runs. Spark is listed in the official benchmark (PR #2048), and its published Chrome numbers will come with the next upstream results. The method, raw medians and earlier runs are in the repo's <code>benchmarks.md</code>.</p>
+    <p><strong>Compared with the 1.8.0 run.</strong> 1.9 had no performance work. The geomean was 1.185× then and is 1.170× now, but on a different machine, so it isn't a real gain. The nightly CI benchmark puts 1.9.1 (1.21×, 1.24×) in the same range 1.8.2 had over eleven nights (1.19–1.25×). The one result that changed is select row: 1.18–1.37× for 1.8.2 on CI and 1.09–1.14× for 1.9.</p>
+    <p>Where the speed comes from: keyed lists skip the unchanged rows at both ends and reorder the rest with as few moves as possible (swapping two rows is 2 DOM moves, not 997). Each binding knows which variables it reads, so a change goes straight to the bindings that use it in every row, without bookkeeping per row. Bindings like <code>key === selected</code> are indexed by key, so changing the selection touches two rows, not a thousand. New rows are cloned 64 at a time from a prepared template, and row events go through one listener on the document, so creating 1,000 rows adds no listeners or handler functions. And after the first paint, before you click anything, Spark runs its row code once so the browser has already optimized it. None of this adds API or concepts. The runtime's size limit, 18.00 KB gzipped, has been fixed since 1.2.</p>
 
     <h2 id="debugging">Debugging</h2>
-    <p>When something doesn't render, check the console — Spark warns (prefixed <code>[spark]</code>) instead of failing silently:</p>
+    <p>When something doesn't render, check the console. Spark warns (with a <code>[spark]</code> prefix) instead of failing silently:</p>
     <ul>
-      <li>A throwing <code>{expression}</code> renders empty and warns with the exact expression (use <code>{a?.b}</code> for values that may be missing).</li>
-      <li>A syntax error in an expression or <code>&lt;script&gt;</code> names the offending code; a failed <code>&lt;script&gt;</code> tells you the component's state and handlers are unavailable.</li>
-      <li>A malformed <code>each</code>, an <code>each</code> over a non-array, or a missing <code>import</code> each warn with the likely fix.</li>
+      <li>An <code>{expression}</code> that throws renders as empty and the warning shows the exact expression (use <code>{a?.b}</code> for values that might be missing).</li>
+      <li>A syntax error in an expression or a <code>&lt;script&gt;</code> shows the code at fault. If a <code>&lt;script&gt;</code> fails, the warning tells you the component's state and handlers aren't available.</li>
+      <li>A broken <code>each</code>, an <code>each</code> over something that isn't an array, or a missing <code>import</code> each warn with the likely fix.</li>
     </ul>
-    <p class="note">Warnings are <strong>deduplicated</strong> — each distinct problem is reported once, so a broken binding won't flood the console on every keystroke.</p>
+    <p class="note">Each problem is reported once, so a broken binding won't fill the console on every keystroke.</p>
 
-    <h3 id="diagnostics">When something goes wrong — the dev diagnostics layer</h3>
-    <p>In dev mode (<code>spark dev</code>, or a spark-ssr server in watch mode) the page is automatically given a diagnostics module from <code>spark-html-devtools</code>. It never ships in production output, costs the core zero bytes, and each message names its fix — paste any of these into a search and you land here:</p>
+    <h3 id="diagnostics">Dev diagnostics</h3>
+    <p>In dev (<code>spark dev</code>, or a spark-ssr server in watch mode) the page also loads a diagnostics module from <code>spark-html-devtools</code>. It's never in production builds and adds nothing to the runtime. Each message says how to fix the problem, and you can search for any of them to find this section:</p>
     <ul>
-      <li><strong>unknown directive <code>`:clas`</code> — did you mean <code>`:class`</code>?</strong> A static scan flags attributes one edit away from a known directive (<code>:attr</code> / <code>bind:value</code> / template <code>each·if·else-if·else·await·then·catch·key·as</code>). Every <code>@event</code> attribute is flagged too, with the real spelling (<code>@click</code> → <code>onclick</code>): <code>@event</code> is not Spark syntax and does nothing. Anything else — an arbitrary <code>:data-*</code> bind — is deliberately never flagged. (If it's intentional, ignore this; only near-misses of known names are flagged.) Your editor shows the same check via <code>spark-html-language-server</code>.</li>
-      <li><strong>duplicate spark-html detected</strong> — two runtimes each own a private store registry, which surfaces as "store not created". The console error is escalated to an in-page banner. Fix: run <code>npx spark-html doctor</code>, then delete node_modules + the lockfile and reinstall so one copy remains.</li>
-      <li><strong>hydration mismatch at <code>&lt;path&gt;</code></strong> — the server-rendered HTML and the settled client DOM disagree at that node. If the value there is computed in the page's own <code>&lt;script&gt;</code>: SSR never runs a page's own &lt;script&gt; — compute this field in the MODULE data source instead. (Content the client legitimately <em>adds</em> — an <code>await</code> block resolving — is never flagged; changed or lost content is.)</li>
-      <li><strong>[spark-ssr] …</strong> server-side startup warnings (schema inference notes, config problems) are mirrored into the browser console in dev, so a warning that only printed to server stdout is no longer invisible.</li>
+      <li><strong>unknown directive <code>`:clas`</code>: did you mean <code>`:class`</code>?</strong> Attributes that are one letter off from a known directive (<code>:attr</code>, <code>bind:value</code>, and <code>each</code>, <code>if</code>, <code>else-if</code>, <code>else</code>, <code>await</code>, <code>then</code>, <code>catch</code>, <code>key</code>, <code>as</code> on templates) are flagged. Every <code>@event</code> attribute is flagged too, with the right spelling (<code>@click</code> → <code>onclick</code>), because <code>@event</code> isn't Spark syntax and does nothing. Other attributes, like an arbitrary <code>:data-*</code> binding, are never flagged. The message ends with "If it's intentional, ignore this; only near-misses of known names are flagged." Your editor shows the same check through <code>spark-html-language-server</code>.</li>
+      <li><strong>duplicate spark-html detected</strong>: two copies of the runtime each have their own stores, which shows up as "store not created". In dev this is shown as a banner on the page. To fix it, run <code>npx spark-html doctor</code>, then delete node_modules and the lockfile and reinstall so only one copy is left.</li>
+      <li><strong>hydration mismatch at <code>&lt;path&gt;</code></strong>: the HTML from the server and the DOM in the browser don't match at that node. The message continues: if the value is computed in the page's own <code>&lt;script&gt;</code>, SSR never runs a page's own &lt;script&gt;, so compute the field in the MODULE data source instead. (Content the browser adds on purpose, like an <code>await</code> block resolving, isn't flagged. Content that changed or went missing is.)</li>
+      <li><strong>[spark-ssr] …</strong>: warnings the server prints at startup (notes about the inferred schema, config problems) are also shown in the browser console in dev, so you see them even if you don't watch the server output.</li>
     </ul>
-    <p class="note">The production escape hatch is <code>npx spark-html doctor</code>: duplicate-install scan, companion range checks, <code>"latest"</code>-pin detection, and the stale-service-worker heuristic. The diagnose module is the dev-time half; doctor is the anytime half.</p>
+    <p class="note">Outside dev, use <code>npx spark-html doctor</code>. It checks for duplicate installs, package versions that don't match, packages pinned to <code>"latest"</code> and old service workers. The diagnostics module covers dev, and doctor works any time.</p>
 
     <h2 id="errors">Error handling</h2>
-    <p>Failures are <strong>isolated to the component</strong> that caused them — a broken component never blanks the page or stops a sibling from rendering. Broken expressions, <code>$:</code> statements, event handlers, a <code>&lt;script&gt;</code> that throws, boot, and patch are all caught and logged (deduped) with the component named.</p>
-    <p>For development, opt into a full-screen <strong>error overlay</strong> (message, failing component, and stack) — off by default:</p>
+    <p>An error stays inside the component that caused it. A broken component doesn't blank the page or stop the others from rendering. Errors in expressions, <code>$:</code> statements, event handlers, scripts, startup and updates are caught and logged once each, with the component's name.</p>
+    <p>During development you can turn on an error overlay that shows the message, the component and the stack. It's off by default:</p>
     <pre spark-ignore>import { mount } from 'spark-html';
 mount(document.body, { devOverlay: true });</pre>
-    <p class="note">The overlay is not part of the runtime: it lives in <code>overlay.js</code> next to <code>spark.js</code> and is fetched the first time an error is reported with <code>devOverlay</code> on. CDNs that rebuild the package (esm.sh) are handled. If you serve <code>spark.js</code> alone from a custom location, copy <code>overlay.js</code> beside it — without it the console message still appears, only the panel does not. A template expression that writes state (<code>{bump()}</code>) is stopped after 100 chained updates with <em>render loop — a template {expr} is writing state</em> instead of freezing the tab.</p>
+    <p class="note">The overlay isn't part of the runtime. It lives in <code>overlay.js</code> next to <code>spark.js</code> and is loaded the first time an error is shown with <code>devOverlay</code> on. This also works from CDNs that rebuild the package, such as esm.sh. If you host <code>spark.js</code> yourself, put <code>overlay.js</code> next to it; without it you still get the console message, just not the panel. A template expression that changes state (<code>{bump()}</code>) is stopped after 100 updates in a row with <em>render loop — a template {expr} is writing state</em>, so the tab doesn't freeze.</p>
 
     <h2 id="prerender">Prerender for SEO</h2>
-    <p>Spark renders on the client, so a crawler that doesn't run JS sees empty placeholders. The companion <code>spark-prerender</code> package runs the <em>real</em> runtime against a server DOM and writes back fully-rendered HTML — <code>{interpolations}</code> resolved, <code>each</code>/<code>if</code> and nested imports rendered, scoped styles inlined, and <code>&lt;title&gt;</code>/<code>&lt;meta&gt;</code> injected from component state. The output keeps its <code>import</code> placeholders, so the client <strong>re-renders over it</strong> (hydrates) with no blank.</p>
+    <p>Spark renders in the browser, so a search engine that doesn't run JavaScript sees empty placeholders. The <code>spark-prerender</code> package runs the real runtime against a server-side DOM and writes back the rendered HTML: <code>{interpolations}</code> filled in, <code>each</code>, <code>if</code> and nested imports rendered, scoped styles inlined, and <code>&lt;title&gt;</code> and <code>&lt;meta&gt;</code> set from component state. The output keeps its <code>import</code> placeholders, so the browser takes over (hydrates) without a blank moment.</p>
     <pre spark-ignore># post-build step — multi-page is just a list (no router)
 bunx spark-prerender dist/index.html dist/docs.html</pre>
-    <p>Metadata needs no special API — declare it as component state, and async data lands in the HTML via an <code>async load()</code> hook:</p>
+    <p>Metadata doesn't need an API. Declare it as component state. For async data, add an <code>async load()</code> function and its result ends up in the HTML:</p>
     <pre spark-ignore>&lt;script&gt;
   let pageTitle = 'Spark — HTML that reacts!';
   let pageDescription = 'Single-file HTML components with built-in reactivity.';
   let photos = [];
   async function load() { photos = await (await fetch('/api/photos')).json(); }
 &lt;/script&gt;</pre>
-    <p class="note">There's also a build step (<code>spark-prerender/bun</code>) that prerenders <code>dist/*.html</code> automatically on <code>spark build</code>. See the package README for options. Need per-request or per-user pages (auth, live data, a database) rather than build-time HTML? That's <a href="#ssr">spark-ssr</a>.</p>
+    <p class="note">There's also a build step (<code>spark-prerender/bun</code>) that prerenders <code>dist/*.html</code> during <code>spark build</code>. Its README lists the options. If you need pages per request or per user (sign-in, live data, a database) rather than HTML made at build time, use <a href="#ssr">spark-ssr</a>.</p>
 
     <h2 id="ssr">Full-stack: spark-ssr</h2>
-    <p>Prerender is the static answer to SEO; <code>spark-ssr</code> is the dynamic one — a complete server-rendered framework where the same Spark markup <em>is</em> the whole app. There's no separate backend to write: the <strong>HTML template is the spec</strong>. Declare the data a page needs in a <code>&lt;spark-ssr&gt;</code> block and the server infers the rest — the database schema, a REST API, routes from filenames, auth from a <code>user_id</code> column — then renders the page on the server (real HTML for crawlers) and hydrates it in the browser with the same runtime you already know.</p>
+    <p>Prerendering handles SEO for static content; <code>spark-ssr</code> handles dynamic pages. It's a full server-rendering framework where your Spark markup is the whole app, and you don't write a separate backend. Declare the data a page needs in a <code>&lt;spark-ssr&gt;</code> block and the server works out the rest: the database schema, a REST API, routes from file names, and per-user data from a <code>user_id</code> column. It renders the page on the server (real HTML for search engines) and hydrates it in the browser with the same runtime.</p>
     <pre spark-ignore>bunx create-spark-html-app@latest myapp   # choose "SSR"
 cd myapp &amp;&amp; bun install &amp;&amp; bun dev</pre>
 
-    <h3 id="ssr-template">The template is the backend</h3>
-    <p>A page is an HTML file under <code>pages/</code>. Add one line and the CRUD backend exists — no SQL, no migrations, no server file:</p>
+    <h3 id="ssr-template">Templates define the backend</h3>
+    <p>A page is an HTML file in <code>pages/</code>. Add one line and you have a CRUD backend, without SQL, migrations or a server file:</p>
     <pre spark-ignore>&lt;!-- pages/index.html --&gt;
 &lt;template each="todo in todos"&gt;
   &lt;label&gt;
@@ -423,10 +424,10 @@ cd myapp &amp;&amp; bun install &amp;&amp; bun dev</pre>
 &lt;button onclick={add}&gt;Add&lt;/button&gt;
 
 &lt;spark-ssr table="todos" live /&gt;</pre>
-    <p>From that single declaration, spark-ssr infers a <code>todos</code> table from how the template reads it (<code>title</code> becomes TEXT, <code>done</code> becomes INTEGER) and creates it; generates <code>GET/POST/PATCH/DELETE /api/todos</code>; renders the rows to HTML on the server; and hydrates the page so it's interactive — no <code>&lt;script&gt;</code>, no fetch plumbing. With <code>live</code>, every write pings a server-sent event stream and every open tab refetches, so the list stays in sync in real time.</p>
+    <p>From that one line, spark-ssr works out a <code>todos</code> table from how the template uses it (<code>title</code> is TEXT, <code>done</code> is INTEGER) and creates it. It adds <code>GET/POST/PATCH/DELETE /api/todos</code>, renders the rows to HTML on the server and hydrates the page so it's interactive, with no <code>&lt;script&gt;</code> and no fetch code. With <code>live</code>, every write sends a server-sent event and every open tab reloads its data, so the list stays in sync.</p>
 
     <h3 id="ssr-data">Any data source</h3>
-    <p>A page's data doesn't have to be a table. Name a variable in the block and point it at SQL, a URL, a markdown glob, or a JS module — the page renders and hydrates the same way, database or not:</p>
+    <p>A page's data doesn't have to come from a table. Name a variable in the block and point it at SQL, a URL, a markdown glob or a JS module. The page renders and hydrates the same way, with or without a database:</p>
     <pre spark-ignore>&lt;spark-ssr&gt;
   posts   = SELECT * FROM posts WHERE published = 1
   repo    = https://api.github.com/repos/you/proj   &lt;!-- fetched server-side --&gt;
@@ -434,8 +435,8 @@ cd myapp &amp;&amp; bun install &amp;&amp; bun dev</pre>
   weather = ./lib/weather.js    &lt;!-- (req, db) =&gt; value — bring any ORM --&gt;
 &lt;/spark-ssr&gt;</pre>
 
-    <h3 id="ssr-script">Ambient helpers — less script</h3>
-    <p>When a page needs custom logic, its <code>&lt;script&gt;</code> becomes the client component — and four helpers are in scope with no imports and no fetch boilerplate. Your state is seeded from the page's data, and any handler your template references but you don't write is <strong>synthesized</strong> for you:</p>
+    <h3 id="ssr-script">Built-in helpers</h3>
+    <p>When a page needs its own logic, its <code>&lt;script&gt;</code> becomes the client component, and four helpers are available without imports or fetch code. Your state is filled from the page's data, and any handler the template uses that you don't write is generated for you:</p>
     <pre spark-ignore>&lt;input bind:value="title"&gt;&lt;button onclick={create}&gt;Save&lt;/button&gt;
 &lt;template each="p in posts"&gt;
   &lt;button onclick={toggle(p)}&gt;{p.published ? 'Unpublish' : 'Publish'}&lt;/button&gt;
@@ -453,85 +454,85 @@ cd myapp &amp;&amp; bun install &amp;&amp; bun dev</pre>
   }
 &lt;/script&gt;
 &lt;spark-ssr table="posts" /&gt;</pre>
-    <p>The helpers are <code>api_create(body)</code>, <code>api_update(id, body)</code>, <code>api_delete(id)</code>, and <code>refresh()</code>. More than one table on a page? Pass it explicitly: <code>api_create('posts', {…})</code>. Want none of it — write your own <code>fetch</code> and don't set <code>table=</code>; that's the classic escape hatch.</p>
+    <p>The helpers are <code>api_create(body)</code>, <code>api_update(id, body)</code>, <code>api_delete(id)</code> and <code>refresh()</code>. With more than one table on a page, name the table: <code>api_create('posts', {…})</code>. If you want none of this, write your own <code>fetch</code> calls and leave out <code>table=</code>.</p>
 
-    <h3 id="ssr-navigate">Same-page links — <code>navigate()</code></h3>
-    <p>A hydrating page often has links or buttons that only change its own query string — picking a row in a list, paging, switching a tab. A plain <code>&lt;a href="?with=2"&gt;</code> works with no JavaScript, but on a hydrated page it does a full document reload for a change <code>refresh()</code> could apply in place. Wire <code>navigate</code> as a click handler on a container and it takes over: same-origin, same-path clicks get intercepted, the URL updates via <code>history.pushState</code>, and <code>refresh()</code> reloads just the data — no navigation, no flash. Cross-page and cross-origin links fall through untouched, so it's additive, not a router.</p>
+    <h3 id="ssr-navigate">Links within the same page: <code>navigate()</code></h3>
+    <p>A hydrating page often has links that only change its query string: picking a row, paging, switching a tab. A plain <code>&lt;a href="?with=2"&gt;</code> works without JavaScript, but on a hydrated page it reloads the whole document for a change <code>refresh()</code> could make in place. Set <code>navigate</code> as the click handler on a container and it takes over: clicks on links to the same path are caught, the URL is updated with <code>history.pushState</code> and <code>refresh()</code> reloads just the data, without a navigation or a flash. Links to other pages or other sites work as usual, so it isn't a router.</p>
     <pre spark-ignore>&lt;nav onclick={navigate}&gt;
   &lt;template each="c in contacts"&gt;
     &lt;a href="/?with={c.id}"&gt;{c.name}&lt;/a&gt;
   &lt;/template&gt;
 &lt;/nav&gt;</pre>
-    <p>That's it — no <code>&lt;script&gt;</code> needed for the common case. <code>navigate</code> is ambient on any page with at least one data source, the same way <code>refresh</code> and the <code>api_*</code> helpers are; it also wires a <code>popstate</code> listener so browser back/forward reloads the right data. Two things worth knowing: it only fires for links whose <code>pathname</code> matches the current page — a link to a different route always does a real navigation, so <code>navigate</code> never risks masking an actual page change as a data refresh. And it's scoped to the page that declares the data — an imported <code>&lt;div import="/components/…"&gt;</code> has its own isolated scope and can't call the host page's <code>navigate</code>/<code>refresh</code>; keep query-driven nav in the page itself (or a layout, which shares page scope) rather than a shared component.</p>
+    <p>For the common case you don't need a <code>&lt;script&gt;</code>. <code>navigate</code> is available on any page with at least one data source, like <code>refresh</code> and the <code>api_*</code> helpers, and it also listens for <code>popstate</code> so the back and forward buttons load the right data. Two things to know. It only handles links whose <code>pathname</code> matches the current page, so a link to another route always really navigates. And it belongs to the page that declares the data: a component imported with <code>&lt;div import="/components/…"&gt;</code> has its own scope and can't call the page's <code>navigate</code> or <code>refresh</code>. Keep query-string navigation in the page itself, or in a layout, which shares the page's scope.</p>
 
-    <h3 id="ssr-more">Batteries included</h3>
-    <p>The rest of a real app is declared the same way — in the markup:</p>
+    <h3 id="ssr-more">Other features</h3>
+    <p>The rest of an app is declared the same way, in the markup:</p>
     <ul>
-      <li><strong>Auth</strong> — email/password sessions inferred from a <code>user_id</code> column, plus built-in <code>/login</code>, <code>/signup</code> and <code>/logout</code> pages with zero UI written.</li>
-      <li><strong>Guards</strong> — <code>&lt;spark-ssr guard="session" redirect="/login" /&gt;</code> protects a page in one line.</li>
-      <li><strong>No-JS forms</strong> — a plain <code>&lt;form action="/api/…"&gt;</code> works without JavaScript (303 back on success), with the markup's constraint attributes validated server-side.</li>
-      <li><strong>Relations</strong> — <code>each="c in post.comments"</code> infers a <code>comments</code> table with a <code>post_id</code> foreign key and joins it — no SQL join in the template.</li>
-      <li><strong>Jobs &amp; mail</strong> — <code>&lt;spark-ssr job="digest" every="1d" /&gt;</code> or <code>on="insert:orders"</code> runs a module on a schedule or after a write; <code>mail()</code> is wired from config.</li>
-      <li><strong>Free extras</strong> — <code>sitemap.xml</code>, <code>robots.txt</code>, OpenAPI (<code>/__spark/openapi.json</code>) and a typed client, all generated from the inferred backend.</li>
+      <li><strong>Auth</strong>: email and password sessions, based on a <code>user_id</code> column, with built-in <code>/login</code>, <code>/signup</code> and <code>/logout</code> pages.</li>
+      <li><strong>Guards</strong>: <code>&lt;spark-ssr guard="session" redirect="/login" /&gt;</code> protects a page.</li>
+      <li><strong>Forms without JS</strong>: a plain <code>&lt;form action="/api/…"&gt;</code> works without JavaScript (it redirects back with a 303), and the validation attributes in the markup are checked on the server.</li>
+      <li><strong>Relations</strong>: <code>each="c in post.comments"</code> creates a <code>comments</code> table with a <code>post_id</code> foreign key and loads the comments with the post, without a join in the template.</li>
+      <li><strong>Jobs and mail</strong>: <code>&lt;spark-ssr job="digest" every="1d" /&gt;</code> or <code>on="insert:orders"</code> runs a module on a schedule or after a write, and <code>mail()</code> uses the sender from your config.</li>
+      <li><strong>Generated files</strong>: <code>sitemap.xml</code>, <code>robots.txt</code>, an OpenAPI description (<code>/__spark/openapi.json</code>) and a typed client.</li>
     </ul>
-    <h3 id="ssr-perf">Fast by default</h3>
-    <p>Every page and component is parsed <strong>once</strong> and compiled into a render program — a request is a loop that emits strings, with no DOM built and no HTML re-parsed. In production, anonymous GETs of pages whose output depends only on the URL are served from an auto-detected <strong>full-page response cache</strong> (invalidated by the same write hooks that power <code>live</code>; tune with <code>"responseCache"</code> in spark.json), big list pages <strong>stream</strong>, relation loops batch into one <code>IN (…)</code> query, and every cache is bounded. Nothing to configure.</p>
-    <p>Deploy with <code>bun spark-ssr build</code> (a <code>dist/</code> plus a compiled single binary, and optionally a Dockerfile). The full reference lives on the <a href="https://www.npmjs.com/package/spark-ssr" target="_blank" rel="noopener">npm page</a>.</p>
-    <p class="note"><strong>Prerender vs SSR.</strong> Reach for <code>spark-prerender</code> when the content is known at build time (marketing, docs, a blog you rebuild) — it needs no running server. Reach for <code>spark-ssr</code> when pages are per-request or per-user (dashboards, auth, live data) — one server renders the page and serves the API.</p>
+    <h3 id="ssr-perf">Performance</h3>
+    <p>Each page and component is parsed once and compiled into a function that writes a string, so a request doesn't build a DOM or parse HTML. In production, signed-out GETs of pages whose output depends only on the URL are served from a page cache that spark-ssr sets up by itself (it's cleared by the same writes that drive <code>live</code>; change it with <code>"responseCache"</code> in spark.json). Large list pages stream, loops over relations are loaded with one <code>IN (…)</code> query, and every cache has a size limit. There's nothing to configure.</p>
+    <p>Deploy with <code>bun spark-ssr build</code>, which makes a <code>dist/</code>, a single compiled binary and, if you want, a Dockerfile. The full reference is on the <a href="https://www.npmjs.com/package/spark-ssr" target="_blank" rel="noopener">npm page</a>.</p>
+    <p class="note"><strong>Prerender or SSR?</strong> Use <code>spark-prerender</code> when the content is known at build time (marketing pages, docs, a blog you rebuild). It doesn't need a server. Use <code>spark-ssr</code> when pages depend on the request or the user (dashboards, sign-in, live data). One server renders the pages and serves the API.</p>
 
     <h2 id="ecosystem">Ecosystem</h2>
-    <p>The core stays tiny on purpose; everything else ships as a small, single-purpose sibling package. Add only what you use — each one is documented on its npm page:</p>
+    <p>The runtime is kept small on purpose, and everything else is a separate, single-purpose package. Install only what you use. Each one is documented on its npm page:</p>
     <table>
       <tr><th>Package</th><th>What it does</th></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html" target="_blank" rel="noopener"><code>spark-html</code></a></td><td>The runtime — components, reactivity, stores, forms, scoped styles. 18.00&nbsp;kB gzip, 0 deps.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-bun" target="_blank" rel="noopener"><code>spark-html-bun</code></a></td><td>Dev server, bundler &amp; preview on Bun — scoped HMR, no-build dev, post-build pipeline.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-router" target="_blank" rel="noopener"><code>spark-html-router</code></a></td><td><code>&lt;template route&gt;</code> routing — nested routes/layouts, <code>route.query</code>, active links.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-theme" target="_blank" rel="noopener"><code>spark-html-theme</code></a></td><td>Dark/light/system theming in one line — persisted, no flash.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-head" target="_blank" rel="noopener"><code>spark-html-head</code></a></td><td>Reactive <code>&lt;title&gt;</code>/<code>&lt;meta&gt;</code> per route + a <code>head</code> store.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-motion" target="_blank" rel="noopener"><code>spark-html-motion</code></a></td><td>Enter/leave transitions on if/each blocks — <code>transition="fade|slide|scale"</code>.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-devtools" target="_blank" rel="noopener"><code>spark-html-devtools</code></a></td><td>In-page devtools — live stores, component tree, patch activity.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-query" target="_blank" rel="noopener"><code>spark-html-query</code></a></td><td>Declarative async data — a self-fetching store (<code>loading</code>/<code>error</code>/<code>data</code>/<code>refetch</code>).</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-persist" target="_blank" rel="noopener"><code>spark-html-persist</code></a></td><td>Persist stores to localStorage/sessionStorage in one line.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-websocket" target="_blank" rel="noopener"><code>spark-html-websocket</code></a></td><td>A WebSocket as a reactive store — auto-reconnect, JSON, <code>send()</code>.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-prerender" target="_blank" rel="noopener"><code>spark-prerender</code></a></td><td>Build-time SEO prerender + sitemap/robots — no SSR server.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-ssr" target="_blank" rel="noopener"><code>spark-ssr</code></a></td><td>Full-stack SSR framework — the template is the backend: inferred DB, REST, auth, jobs. <a href="#ssr">Docs&nbsp;↑</a></td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-image" target="_blank" rel="noopener"><code>spark-html-image</code></a></td><td>Build-time image optimization — webp/avif + responsive <code>srcset</code>, zero config.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-font" target="_blank" rel="noopener"><code>spark-html-font</code></a></td><td>Font loading optimizer — preload + size-adjusted fallbacks, no FOUT.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-manifest" target="_blank" rel="noopener"><code>spark-html-manifest</code></a></td><td>PWA manifest + icons + head tags (and optional service worker) from one config.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-offline" target="_blank" rel="noopener"><code>spark-html-offline</code></a></td><td>Offline URL imports — a service worker that caches CDN components.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-sri" target="_blank" rel="noopener"><code>spark-html-sri</code></a></td><td>Subresource Integrity — hash + verify assets and remote components.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/create-spark-html-app" target="_blank" rel="noopener"><code>create-spark-html-app</code></a></td><td>Scaffold a spark-html app in one command.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/prettier-plugin-spark" target="_blank" rel="noopener"><code>prettier-plugin-spark</code></a></td><td>Prettier for components — formats <code>&lt;script&gt;</code>/<code>&lt;style&gt;</code>, markup stays byte-for-byte.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-language-server" target="_blank" rel="noopener"><code>spark-html-language-server</code></a></td><td>LSP — diagnostics, go-to-definition, prop autocomplete, hover docs.</td></tr>
-      <tr><td><a href="https://www.npmjs.com/package/spark-html-test-utils" target="_blank" rel="noopener"><code>spark-html-test-utils</code></a></td><td>Component tests without a browser — mount on linkedom, fire events, settle, assert (see the cookbook's "Testing your app").</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html" target="_blank" rel="noopener"><code>spark-html</code></a></td><td>The runtime: components, reactivity, stores, forms, scoped styles. 17.83&nbsp;kB gzipped, no dependencies.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-bun" target="_blank" rel="noopener"><code>spark-html-bun</code></a></td><td>Dev server, bundler and preview on Bun, with hot reload per component and a build pipeline.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-router" target="_blank" rel="noopener"><code>spark-html-router</code></a></td><td>Routing with <code>&lt;template route&gt;</code>: nested routes and layouts, <code>route.query</code>, active links.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-theme" target="_blank" rel="noopener"><code>spark-html-theme</code></a></td><td>Dark, light and system themes. Remembers the choice and doesn't flash.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-head" target="_blank" rel="noopener"><code>spark-html-head</code></a></td><td><code>&lt;title&gt;</code> and <code>&lt;meta&gt;</code> per route, plus a <code>head</code> store.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-motion" target="_blank" rel="noopener"><code>spark-html-motion</code></a></td><td>Enter and leave transitions on <code>if</code> and <code>each</code> blocks: <code>transition="fade|slide|scale"</code>.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-devtools" target="_blank" rel="noopener"><code>spark-html-devtools</code></a></td><td>An in-page panel with store state, the component tree and update activity.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-query" target="_blank" rel="noopener"><code>spark-html-query</code></a></td><td>A store that fetches its own data (<code>loading</code>, <code>error</code>, <code>data</code>, <code>refetch</code>).</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-persist" target="_blank" rel="noopener"><code>spark-html-persist</code></a></td><td>Saves stores to localStorage or sessionStorage.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-websocket" target="_blank" rel="noopener"><code>spark-html-websocket</code></a></td><td>A WebSocket as a store: reconnects, parses JSON, <code>send()</code>.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-prerender" target="_blank" rel="noopener"><code>spark-prerender</code></a></td><td>Prerendered HTML for SEO at build time, plus sitemap and robots.txt. No server needed.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-ssr" target="_blank" rel="noopener"><code>spark-ssr</code></a></td><td>Server rendering where your templates also define the backend: database, REST, auth, jobs. <a href="#ssr">Docs&nbsp;↑</a></td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-image" target="_blank" rel="noopener"><code>spark-html-image</code></a></td><td>Converts images to webp and avif at build time and adds a responsive <code>srcset</code>.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-font" target="_blank" rel="noopener"><code>spark-html-font</code></a></td><td>Font preloads and size-matched fallbacks, so text doesn't jump when fonts load.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-manifest" target="_blank" rel="noopener"><code>spark-html-manifest</code></a></td><td>PWA manifest, icons, head tags and an optional service worker from one config.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-offline" target="_blank" rel="noopener"><code>spark-html-offline</code></a></td><td>A service worker that caches components imported from a CDN, so they work offline.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-sri" target="_blank" rel="noopener"><code>spark-html-sri</code></a></td><td>Subresource Integrity: hashes and checks your files and remote components.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/create-spark-html-app" target="_blank" rel="noopener"><code>create-spark-html-app</code></a></td><td>Creates a new Spark app.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/prettier-plugin-spark" target="_blank" rel="noopener"><code>prettier-plugin-spark</code></a></td><td>Formats the <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> in components and leaves the markup alone.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-language-server" target="_blank" rel="noopener"><code>spark-html-language-server</code></a></td><td>Editor support: errors, go to definition, prop completion, hover docs.</td></tr>
+      <tr><td><a href="https://www.npmjs.com/package/spark-html-test-utils" target="_blank" rel="noopener"><code>spark-html-test-utils</code></a></td><td>Test components without a browser: mount on linkedom, fire events, wait, check (see "Testing your app" in the cookbook).</td></tr>
     </table>
 
     <h2 id="limits">Limitations</h2>
-    <p>Spark trades completeness for simplicity. Know the edges:</p>
+    <p>Spark keeps things simple rather than covering every case. These are the edges to know about:</p>
     <table>
       <tr><th>Limit</th><th>Detail</th></tr>
       <tr><td>One scope per component</td><td>All top-level declarations share the component scope. JS <code>import</code> statements are supported (transformed to dynamic imports); <code>import.meta</code> is not available inside component scripts.</td></tr>
       <tr><td>Block scoping</td><td>Only <em>top-level</em> <code>let</code>/<code>const</code> declarations become component state. Inside a function body they are true block-scoped locals, and destructuring declarations stay local everywhere.</td></tr>
-      <tr><td>Reactivity depth</td><td>Plain objects/arrays are deeply reactive, and <code>Map</code>/<code>Set</code> mutations (<code>set</code>/<code>add</code>/<code>delete</code>/<code>clear</code>) are tracked too. Class instances and <code>Date</code> are not — reassign the variable to update.</td></tr>
+      <tr><td>Reactivity depth</td><td>Plain objects/arrays are deeply reactive, and <code>Map</code>/<code>Set</code> mutations (<code>set</code>/<code>add</code>/<code>delete</code>/<code>clear</code>) are tracked too. Class instances and <code>Date</code> aren't, so reassign the variable to update.</td></tr>
       <tr><td>Loop reconciliation</td><td>Reuse is positional by default; reordering a list without a <code>key</code> keeps nodes in place and rewrites their contents. Add <code>key="…"</code> for identity-stable moves.</td></tr>
-      <tr><td>The rewriter is a scanner, not a parser</td><td>It is string-, comment-, template- and regex-literal-aware: code-shaped text inside them stays byte-intact. Top-level functions stay real declarations (they hoist, as in JS) and a top-level <code>await</code> works with or without an <code>import</code>. One residual: a regex literal written directly after a <code>)</code> — <code>if (x) /re/.test(y)</code> — is read as a division, so a quote or brace inside <em>that</em> regex can still confuse the scan; put the regex in a variable. Display-only samples in markup are fine under <code>spark-ignore</code>.</td></tr>
-      <tr><td>Coarse store updates</td><td>Stores are deeply reactive (an in-place <code>cart.items.push(x)</code> notifies every subscriber), but each notification re-renders subscribers with a full (cheap) pass — store reads aren't tracked per key the way component-local state is. For shared computed values, <code>derived()</code> recomputes once and only notifies when a key actually changes (memoized).</td></tr>
-      <tr><td>Hydrating SSR pages never run their script on the server</td><td>On an <em>interactive</em> <code>spark-ssr</code> page (handlers or binds), the page's own <code>&lt;script&gt;</code> becomes the client component and executes on the client only — the server renders from the data sources alone. Compute display fields (formatted dates, counts, derived text) in the data source (SQL expression or module source), or the first paint won't have them. A non-interactive page keeps the escape hatch: its plain <code>&lt;script&gt;</code> runs on the server. By design, permanent.</td></tr>
-      <tr><td><code>{session}</code> not ambient in hydrating client scripts</td><td><code>{session}</code> and <code>{path}</code> are ambient in server-rendered template expressions and server-only <code>&lt;script&gt;</code>s. A hydrating page's client component script runs client-side only and does not have <code>session</code> in scope — read the user's id from a declared data source (e.g. <code>me.id</code>) instead.</td></tr>
-      <tr><td>SSR response cache &amp; writes outside the server</td><td>In production, spark-ssr's full-page cache is invalidated by writes <em>through the server</em> (its API or SQL routes). A row changed directly in the database by another process stays invisible on cached public pages until the TTL lapses (60&nbsp;s default — set <code>"responseCache"</code> in spark.json, or <code>false</code> to disable).</td></tr>
-      <tr><td>Live channel fanout is per-process</td><td><code>live</code> broadcasts a write to every open tab over one server process's SSE connections; benchmarked reliable (zero drops) to 5,000 concurrent subscribers, with tail latency growing with subscriber count on a single instance (~16&nbsp;ms p99 at 200 subscribers, ~216&nbsp;ms at 2,000). For tighter fanout latency at higher concurrency, run multiple server instances — each handles its own share of subscribers, so tail latency drops roughly with instance count.</td></tr>
-      <tr><td><code>name</code> is reserved on a placeholder</td><td><code>&lt;div import="…" name="…"&gt;</code> — <code>name</code> is the component's identity attribute (hydration, scoped styles and devtools key on it), so it is never passed as a prop. Spark warns; call the prop something else.</td></tr>
-      <tr><td>Props arrive after the script runs</td><td>A component's <code>&lt;script&gt;</code> runs once with the declared defaults, then the passed values are applied. Top-level code that <em>computes</em> from a prop (<code>let total = items.length</code>) sees the default — write it as <code>$: total = items.length</code>.</td></tr>
+      <tr><td>Scripts are scanned, not fully parsed</td><td>Strings, comments, template literals and regex literals are handled, so code-like text inside them is left exactly as is. Top-level functions hoist as usual, and top-level <code>await</code> works with or without an <code>import</code>. One case it gets wrong: a regex right after a <code>)</code>, as in <code>if (x) /re/.test(y)</code>, is read as a division, so a quote or brace inside that regex can confuse it. Put the regex in a variable. Code samples shown in markup are fine under <code>spark-ignore</code>.</td></tr>
+      <tr><td>Store updates are coarse</td><td>Stores are deeply reactive (<code>cart.items.push(x)</code> notifies every component using the store), but each notification re-renders those components with a full pass, which is cheap. Store reads aren't tracked per variable the way component state is. For shared computed values, <code>derived()</code> recomputes once and only notifies when a value actually changed.</td></tr>
+      <tr><td>Hydrating SSR pages never run their script on the server</td><td>On an <em>interactive</em> <code>spark-ssr</code> page (one with handlers or binds), the page's <code>&lt;script&gt;</code> becomes the client component and only runs in the browser. The server renders from the data sources alone. Compute display values (formatted dates, counts, derived text) in the data source (an SQL expression or a module source), or the first render won't have them. A page that isn't interactive still runs its plain <code>&lt;script&gt;</code> on the server. This won't change.</td></tr>
+      <tr><td><code>{session}</code> isn't available in hydrating client scripts</td><td><code>{session}</code> and <code>{path}</code> work in server-rendered template expressions and in server-side <code>&lt;script&gt;</code>s. A hydrating page's client script only runs in the browser and has no <code>session</code>. Get the user's id from a data source you declare (for example <code>me.id</code>).</td></tr>
+      <tr><td>The SSR page cache and writes from elsewhere</td><td>In production, spark-ssr's page cache is cleared by writes that go <em>through the server</em> (its API or SQL routes). If another process changes a row directly in the database, cached public pages won't show it until the cache expires (60&nbsp;s by default; set <code>"responseCache"</code> in spark.json, or <code>false</code> to turn it off).</td></tr>
+      <tr><td><code>live</code> works per process</td><td><code>live</code> sends each write to every open tab over one server process's SSE connections. In tests it delivered every message to 5,000 subscribers, with latency rising as subscribers grow on one instance (about 16&nbsp;ms p99 at 200 subscribers, about 216&nbsp;ms at 2,000). For lower latency with more subscribers, run several server instances; each one handles its own share, so latency drops roughly with the number of instances.</td></tr>
+      <tr><td><code>name</code> is reserved on a placeholder</td><td>In <code>&lt;div import="…" name="…"&gt;</code>, <code>name</code> is the component's identity (hydration, scoped styles and devtools use it), so it's never passed as a prop. Spark warns; give the prop another name.</td></tr>
+      <tr><td>Props are applied after the script runs</td><td>A component's <code>&lt;script&gt;</code> runs once with its defaults, and then the passed values are applied. Top-level code that <em>computes</em> from a prop (<code>let total = items.length</code>) sees the default. Write <code>$: total = items.length</code> instead.</td></tr>
       <tr><td>Attribute coercion</td><td>A <em>static</em> attribute is coerced (<code>zip="02134"</code> is the number <code>2134</code>). To pass a number-like string, pass an expression: <code>zip="{'02134'}"</code>. Expression props keep their type in every mode, server-rendered ones included.</td></tr>
-      <tr><td><code>@event</code> is not Spark syntax</td><td><code>@click="…"</code> does nothing — handlers are <code>onclick={…}</code>. The runtime warns, and the language server and devtools flag it.</td></tr>
+      <tr><td><code>@event</code> isn't Spark syntax</td><td><code>@click="…"</code> does nothing. Handlers are written <code>onclick={…}</code>. The runtime warns, and the language server and devtools flag it.</td></tr>
       <tr><td><code>each</code> belongs on <code>&lt;template&gt;</code></td><td><code>&lt;li each="…"&gt;</code> is not supported (<code>if</code> on a plain element is). Wrap the repeated markup: <code>&lt;template each="t in todos"&gt;&lt;li&gt;…&lt;/li&gt;&lt;/template&gt;</code>.</td></tr>
       <tr><td>One component name per file basename</td><td>A component is identified by its file's basename, so <code>admin/card.html</code> and <code>shop/card.html</code> are the same component name and share one scoped-style block. Give them different basenames.</td></tr>
-      <tr><td>Store <code>delete</code> and objects inside a <code>Map</code></td><td><code>delete store.key</code> does not notify — assign <code>undefined</code> instead. Objects stored <em>inside</em> a <code>Map</code>/<code>Set</code> are not proxied: after changing one, re-<code>set</code> the entry.</td></tr>
-      <tr><td>Detached components</td><td>Writes to a component whose host is detached from the document are kept, and applied on its next update after it is re-attached — not at the moment of re-attach (there is no hook for that without a <code>MutationObserver</code>).</td></tr>
+      <tr><td>Store <code>delete</code> and objects inside a <code>Map</code></td><td><code>delete store.key</code> doesn't notify; assign <code>undefined</code> instead. Objects stored <em>inside</em> a <code>Map</code>/<code>Set</code> are not proxied: after changing one, re-<code>set</code> the entry.</td></tr>
+      <tr><td>Detached components</td><td>Changes to a component whose host isn't in the document are kept and applied on its next update after it's attached again, not at the moment it's attached (there's no way to know when that happens without a <code>MutationObserver</code>).</td></tr>
     </table>
 
     <h2 id="known-issues">Known issues</h2>
-    <p>Open bugs we're tracking — distinct from the design limitations above (those are permanent; these are defects with a workaround, being fixed):</p>
+    <p>Open bugs we're tracking. Unlike the limits above, which are permanent, these are bugs with a workaround that we intend to fix:</p>
     <table class="limits">
       <tr><td><code>bind:value</code> inside a hidden container loses its value (unconfirmed)</td><td>Reported from a real app port: a <code>bind:value</code> input nested inside a <code>display:none</code>-toggled container lost its value on toggle. We could not reproduce it on 1.7.0–1.8.1 (client-only, SSR-hydrated, layout-hydrated, and <code>template if</code>-nested shapes all keep the value), and the correct behavior is now pinned by a permanent test. If you hit it, please share a minimized repro. <strong>Workaround if affected:</strong> keep bound inputs outside the toggled container.</td></tr>
       <tr><td>Interpolated <code>width</code>/<code>height</code> on <code>&lt;svg&gt;</code> cleared on hydration (unconfirmed)</td><td>Reported from a real app port: bound <code>width</code>/<code>height</code> on a raw <code>&lt;svg&gt;</code> came back empty after hydration. Not reproducible on 1.7.0–1.8.1 (client, prerender-style, and SSR hydration all keep the attributes); the correct behavior is pinned by a permanent test. If you hit it, please share a minimized repro. <strong>Workaround if affected:</strong> size a wrapper via interpolated <code>style</code>, keep the <code>&lt;svg&gt;</code> at <code>100%</code>.</td></tr>

@@ -10,30 +10,30 @@
       <span class="tag tag-release">Release</span>
       <time class="date" datetime="2026-12-13">2026-12-13</time>
     </div>
-    <h1 class="title">spark-html 1.9.0 — what you write is what renders</h1>
+    <h1 class="title">spark-html 1.9.0: what you write is what renders</h1>
   </header>
 
   <article class="body">
     <p>1.9 adds no feature, no syntax and no API. It is a correctness release.
     We audited 1.8.2 in a real Chrome and reproduced <strong>43 defects while
     all 1,163 test assertions were green</strong>. Each feature was correct on
-    its own; the bugs lived where features meet — a loop inside a loop, a
+    its own. The bugs were where features meet: a loop inside a loop, a
     component inside a loop or a slot, an <code>await</code> block next to a
     store. 1.9 fixes 38 of them, documents four as
     <a href="{app.base}/docs#limits">limits</a>, turns the last one into a
     warning, and rebuilds the tests that could not see them. The 18&nbsp;KB
     ceiling did not move.</p>
 
-    <p><strong>Update — 1.9.1 (same day):</strong> 1.9.0 broke something its
+    <p><strong>Update, 1.9.1 (same day):</strong> 1.9.0 broke something its
     new tests still could not see. The one rule for props treated every
     attribute containing a brace as an expression. But a component placeholder
-    that no component wrote — which is what spark-ssr and spark-prerender send
-    for a page that does not hydrate — carries its props as attribute text,
+    that no component wrote (which is what spark-ssr and spark-prerender send
+    for a page that does not hydrate) carries its props as attribute text,
     JSON for objects and arrays, and a JSON object starts with a brace. Those
     props were never delivered: the blog that <code>create-spark-html-app</code>
     generates rendered its post cards on the server and emptied them in the
-    browser. 1.9.1 restores the contract — with no scope that wrote it, the
-    attribute text is the value — and stops reporting a child's first render
+    browser. 1.9.1 restores the old rule (when no scope wrote the placeholder,
+    the attribute text is the value) and stops reporting a child's first render
     when its owner has not delivered props yet (hydrated interactive pages
     logged <code>x is not defined</code> for a script-less child, though the
     page was right). Both have permanent tests, and the template test now reads
@@ -57,15 +57,15 @@
     same way. 1.9 renders <code>G1/a</code>, <code>G1/b</code>, and the new
     fuzzer checks every render against an independent reference.</p>
 
-    <h2 id="core">spark-html 1.9.0 — what changed</h2>
+    <h2 id="core">What changed in spark-html 1.9.0</h2>
 
     <p><strong>Loops.</strong> Nested <code>each</code> reads the outer loop
     variable again, and a mutation of an inner row re-walks the rows above
     it.</p>
 
     <p><strong>Expressions.</strong> A name used only on a branch not yet
-    taken could resolve to a browser global — <code>window.name</code>,
-    <code>window.status</code>, an element with that id — instead of your
+    taken could resolve to a browser global (<code>window.name</code>,
+    <code>window.status</code>, an element with that id) instead of your
     state. A variable declared inside a function body could shadow
     <code>event</code> or a global. Neither happens now.</p>
 
@@ -80,7 +80,7 @@
     exists in components without a script; <code>class</code> and
     <code>id</code> on a component tag can be interpolated; a native
     <code>name=</code> on an ancestor element is no longer taken for a
-    component boundary; and a private <code>let</code> stays private — an
+    component boundary; and a private <code>let</code> stays private, so an
     attribute of the same name no longer overwrites it.</p>
 
     <p><strong>Updates that went missing.</strong> Writes to a component whose
@@ -108,9 +108,9 @@
     <code>store(name, initial)</code> now seeds a store that a component's
     <code>useStore</code> had already created.</p>
 
-    <h2 id="at-click">The one we have to own</h2>
-    <p><code>@click</code> has never been Spark syntax — a handler is
-    <code spark-ignore>onclick={save}</code> — and until now nothing said so.
+    <h2 id="at-click">One that was our fault</h2>
+    <p><code>@click</code> has never been Spark syntax (a handler is
+    <code spark-ignore>onclick={save}</code>), and until now nothing said so.
     Our own editor tooling corrected the typo <code>@clcik</code> to
     <code>@click</code>. Three cookbook recipes shipped dead handlers written
     that way. And the test page that proves client, SSR and prerender render
@@ -131,14 +131,14 @@
 dev overlay (on demand, not in the budget): 0.90 KB gzip · 1.72 KB min</code></pre>
 
     <p>The overlay resolves next to the runtime, with a fallback for CDNs that
-    rebuild the package, such as esm.sh. It opens for errors that throw — a
-    handler, a script, a <code>$:</code> statement:</p>
+    rebuild the package, such as esm.sh. It opens for errors that throw in a
+    handler, a script or a <code>$:</code> statement:</p>
 
     <pre spark-ignore><code>mount(document.body, { devOverlay: true });</code></pre>
 
-    <h2 id="tests">Tests that can see</h2>
-    <p>Green tests over 43 defects is the real finding, so the tests changed
-    as much as the runtime:</p>
+    <h2 id="tests">Better tests</h2>
+    <p>The real problem was that the tests passed with 43 bugs in the code, so
+    the tests changed as much as the runtime:</p>
     <ul>
       <li><strong>A structural fuzzer.</strong> Random component trees,
       checked against an independent reference renderer: first render, patched
@@ -161,9 +161,9 @@ dev overlay (on demand, not in the budget): 0.90 KB gzip · 1.72 KB min</code></
 
     <h2 id="siblings">Server rendering and tools</h2>
     <p><strong>spark-ssr 1.4.1 and spark-prerender 1.0.1.</strong> In both, an
-    expression prop holding a string that looks like something else —
-    <code>"02134"</code>, <code>"null"</code>, <code>"true"</code>,
-    <code>"[1]"</code> — reaches the component as the same string in every
+    expression prop holding a string that looks like something else
+    (<code>"02134"</code>, <code>"null"</code>, <code>"true"</code>,
+    <code>"[1]"</code>) reaches the component as the same string in every
     mode; it used to hydrate as the number <code>2134</code>. In spark-ssr,
     top-level functions in a server-run page script reach the template (they
     rendered empty, HTTP 200, no warning), a page script that does not compile
@@ -229,7 +229,7 @@ bun add spark-ssr@^1.4.1 spark-prerender@^1.0.1</code></pre>
   // Baked into <head> at prerender (spark-prerender reads these off scope).
   let pageTitle = 'Spark — 1.9.0: what you write is what renders';
   let pageDescription = 'A correctness release: 38 defects fixed where features meet (nested loops, props and slots, await, the script scanner), four documented as limits, and tests rebuilt to see them. No new syntax; the 18 KB ceiling holds.';
-  let ogTitle = 'spark-html 1.9.0 — what you write is what renders';
+  let ogTitle = 'spark-html 1.9.0: what you write is what renders';
   let ogDescription = 'No new feature, syntax or API. 43 defects reproduced in 1.8.2 while every test was green; 1.9 fixes 38, documents four as limits, and rebuilds the tests.';
   const app = useStore('app');
 </script>

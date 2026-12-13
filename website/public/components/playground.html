@@ -47,7 +47,7 @@
           <button class="cclear" onclick="{clearConsole}">clear</button>
         </div>
         <div class="clog">
-          <p class="cempty" :hidden="con.entries?.length > 0">console output from the result appears here — try the clicks button</p>
+          <p class="cempty" :hidden="con.entries?.length > 0">console output from the result shows up here. Try the clicks button.</p>
           <template each="e, i in con.entries">
             <p :class="'crow ' + e.type">{e.text}</p>
           </template>

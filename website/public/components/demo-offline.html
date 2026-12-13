@@ -2,9 +2,9 @@
 <input bind:value="url" />
 
 <p class="row">
-  <b :class="cached ? 'ok' : 'no'">{cached ? '✓ cached — survives a dead CDN' : '– passed through untouched'}</b>
+  <b :class="cached ? 'ok' : 'no'">{cached ? '✓ cached, so it works when the CDN is down' : '– passed through unchanged'}</b>
 </p>
-<p class="meta">the exact shouldHandle() rule the worker runs: cross-origin imports are cached (cache-first, refreshed in background); your own origin{origin ? ' (' + origin + ')' : ''} and APIs are never touched</p>
+<p class="meta">the shouldHandle() rule the worker uses: imports from other origins are cached (served from cache, refreshed in the background); your own origin{origin ? ' (' + origin + ')' : ''} and APIs are left alone</p>
 
 <script>
   let url = 'https://esm.sh/some-pkg/card.html';

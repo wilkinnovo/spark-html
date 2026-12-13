@@ -5,7 +5,7 @@
     "ssr",
     "prerender"
   ],
-  "description": "bind: for two-way state, a $: derivation for live validation, and a disabled submit until the form is valid. On spark-ssr the same constraint attributes run again on the server (422 + {errors.field}).",
+  "description": "bind: for two-way state, a $: value for live validation, and a submit button that stays disabled until the form is valid. On spark-ssr the same validation attributes are checked again on the server (422 and {errors.field}).",
   "check": {
     "type": "mount",
     "expect": "button"

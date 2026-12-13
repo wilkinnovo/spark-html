@@ -1,6 +1,6 @@
-<label class="lbl">Type — the browser tab title follows:</label>
+<label class="lbl">Type here and the browser tab title changes:</label>
 <input bind:value="draft" placeholder="Spark — Playground" />
-<p class="meta">head.title = <b>{head.title || '(config default)'}</b> — overrides clear on the next route change</p>
+<p class="meta">head.title = <b>{head.title || '(config default)'}</b>. Overrides are cleared on the next route change.</p>
 
 <script>
   const head = useStore('head');

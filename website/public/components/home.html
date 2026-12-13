@@ -2,9 +2,9 @@
   <div class="hero-copy">
     <p class="eyebrow"><span>no compiler</span><span class="d">·</span><span>no virtual DOM</span><span class="d">·</span><span>no build step</span></p>
     <h1><span class="l1">HTML that</span> <em>reacts.</em><br /><span class="l2">Built for humans.</span></h1>
-    <p class="lede" :hidden="tab !== 'url'">Import a component <b>straight from a URL</b> — no install, no bundler. The browser fetches the <code>.html</code> and boots it live. Components are just files, anywhere. <b>Nothing else does that.</b></p>
-    <p class="lede" :hidden="tab !== 'counter'">The component <b>is</b> the file. Save <code>counter.html</code> and the browser runs it <b>byte-for-byte</b> — reactive, scoped, untouched. Nothing else does that.</p>
-    <p class="lede" :hidden="tab !== 'ssr'">The template <b>is the backend</b>. spark-ssr reads this file and infers the <b>database, REST API, validation and hydration</b> — no server file, no ORM, no build. <a href="{app.base}/ssr">Read the SSR docs →</a></p>
+    <p class="lede" :hidden="tab !== 'url'">You can import a component straight from a URL, without installing or bundling anything. The browser fetches the <code>.html</code> file and runs it. A component is a file, and it can live anywhere.</p>
+    <p class="lede" :hidden="tab !== 'counter'">A component is one file. Save <code>counter.html</code> and the browser runs it as you wrote it. Spark makes it reactive and scopes its styles, without rewriting it.</p>
+    <p class="lede" :hidden="tab !== 'ssr'">With spark-ssr, the template also defines the backend. It reads this file and sets up the database table, the REST API, validation and hydration. You don't write a server file, an ORM layer or a build config. <a href="{app.base}/ssr">Read the SSR docs →</a></p>
     <div class="cli">
       <span class="prompt">$</span><code>bunx create-spark-html-app@latest</code>
       <button class="copy" onclick="{copy}">{copied ? 'copied' : 'copy'}</button>
@@ -19,7 +19,7 @@
          vanilla 1.00, spark 1.170, Vue 1.31, Angular 1.45 (solidjs.com
          reference; Vue/Angular are reference-frame numbers, see docs#perf). -->
     <div class="fp" aria-label="CPU speed, krausest js-framework-benchmark, lower is better: hand-written vanilla JS 1.00, spark-html 1.17 with no build step, Vue 1.31, Angular 1.45">
-      <p class="fp-title">CPU speed <span class="fp-vs">— vs <b>hand-written vanilla JS</b> (geomean, lower is better)</span></p>
+      <p class="fp-title">CPU time <span class="fp-vs">compared with hand-written vanilla JS (geomean, lower is better)</span></p>
       <div class="fp-row">
         <span class="fp-name">vanilla js</span>
         <span class="fp-track"><span class="fp-bar fp-bar-van"></span></span>
@@ -28,7 +28,7 @@
       <div class="fp-row">
         <span class="fp-name fp-name-spark">spark-html</span>
         <span class="fp-track"><span class="fp-bar fp-bar-spark"></span></span>
-        <span class="fp-ms fp-ms-spark">1.17× <em>⚡ no build</em></span>
+        <span class="fp-ms fp-ms-spark">1.17× <em>no build</em></span>
       </div>
       <div class="fp-row">
         <span class="fp-name">vue</span>
@@ -40,7 +40,7 @@
         <span class="fp-track"><span class="fp-bar fp-bar-ng"></span></span>
         <span class="fp-ms fp-ms-van">1.45×</span>
       </div>
-      <p class="fp-note">krausest js-framework-benchmark, paired local run, spark-html 1.9.1 — past Vue (1.31), and the only one here with no compiler and no build step. <b>Run memory holds ~1.47× vanilla; in-place state mutation is the fast path.</b> <a href="{app.base}/docs#perf">method &amp; full table</a></p>
+      <p class="fp-note">From the krausest js-framework-benchmark, spark-html 1.9.1 and vanilla run on the same machine. Vue and Angular are from the published table. Spark is the only one here without a compiler or build step. Run memory is about 1.47× vanilla. <a href="{app.base}/docs#perf">How it was measured, and the full table</a></p>
     </div>
   </div>
 
@@ -71,7 +71,7 @@
   spark-html/website/public/components/url-card.html"</span>&gt;
 &lt;/div&gt;</pre>
         <div class="live">
-          <p class="live-label">● live — fetched from a CDN, no bundler</p>
+          <p class="live-label">● live: fetched from a CDN</p>
           <div import="https://cdn.jsdelivr.net/gh/wilkinnovo/spark-html/website/public/components/url-card.html"></div>
         </div>
       </div>
@@ -85,7 +85,7 @@
   <span class="k">function</span> inc() { count++; }
 &lt;/script&gt;</pre>
         <div class="live">
-          <p class="live-label">● live — the actual component</p>
+          <p class="live-label">● live: the component above, running</p>
           <div class="live-row">
             <span class="count">Count: {count}</span>
             <button class="plus" onclick="{inc}">+1</button>
@@ -105,7 +105,7 @@
 
 <span class="k">&lt;spark-ssr table="todos" live /&gt;</span></pre>
         <div class="live">
-          <p class="live-label">● live — same template in this page; the inferred API call shows below (server simulated — this site is static)</p>
+          <p class="live-label">● live: the same template running in this page. This site is static, so the server is simulated; the API call spark-ssr would get is shown below.</p>
           <div class="ssr-add">
             <input class="ssr-in" bind:value="draft" placeholder="New task" onkeydown="{draftKey}">
             <button class="plus" onclick="{addTodo}">Add</button>
@@ -132,24 +132,24 @@
 
 <section class="sec why">
   <p class="sec-eyebrow">Why Spark</p>
-  <p class="why-text">AI writes more of the web every day. Spark is for the people who still love writing it themselves — view-source romantics, hand-crafters, the ones who want to understand every line they ship. So it gets out of your way: <b>no compiler rewriting your code, no virtual DOM between you and the page, no build step between you and the browser.</b> The HTML you write is the app that runs.</p>
+  <p class="why-text">More and more of the web is written by AI. Spark is for people who still like to write it themselves, and who want to understand every line they ship. It tries to stay out of your way: nothing rewrites your code, there's no virtual DOM between you and the page, and there's no build step between you and the browser. The HTML you write is the app that runs.</p>
 </section>
 
 <section class="sec">
   <p class="sec-eyebrow">What's in Spark</p>
   <div class="bento">
-    <div class="cell"><h3>Single-file components<span class="dot">.</span></h3><p>Markup, script and style in one .html file. Nothing rewrites your code.</p></div>
-    <div class="cell"><h3>Surgical reactivity<span class="dot">.</span></h3><p>A change re-evaluates only the bindings that read it — not the page.</p></div>
-    <div class="cell"><h3>Shared stores<span class="dot">.</span></h3><p>Named stores let any two components share state. No providers.</p></div>
-    <div class="cell"><h3>Declarative router<span class="dot">.</span></h3><p>&lt;template route&gt; + router(). Active links and a route store, free.</p></div>
-    <div class="cell"><h3>SEO prerender<span class="dot">.</span></h3><p>Real HTML per route at build time. No SSR server, no app changes.</p></div>
-    <div class="cell"><h3>Full-stack SSR<span class="dot">.</span></h3><p>spark-ssr: the template is the backend — inferred database, REST, auth &amp; hydration. No server file. <a href="{app.base}/ssr">SSR docs →</a></p></div>
-    <div class="cell"><h3>One-line theming<span class="dot">.</span></h3><p>theme() — dark / light / system, persisted, no flash.</p></div>
+    <div class="cell"><h3>One file per component<span class="dot">.</span></h3><p>Markup, script and style in one .html file, and nothing rewrites it.</p></div>
+    <div class="cell"><h3>Small updates<span class="dot">.</span></h3><p>When a value changes, only the bindings that use it are updated.</p></div>
+    <div class="cell"><h3>Shared stores<span class="dot">.</span></h3><p>Any two components can share state through a named store. No providers.</p></div>
+    <div class="cell"><h3>Router<span class="dot">.</span></h3><p>&lt;template route&gt; and router(). Active links and a route store are included.</p></div>
+    <div class="cell"><h3>Prerendering<span class="dot">.</span></h3><p>Real HTML for every route at build time, for search engines. No server and no changes to your app.</p></div>
+    <div class="cell"><h3>Server rendering<span class="dot">.</span></h3><p>spark-ssr sets up the database, REST API, auth and hydration from your templates. No server file. <a href="{app.base}/ssr">SSR docs →</a></p></div>
+    <div class="cell"><h3>Themes<span class="dot">.</span></h3><p>theme() handles dark, light and system, remembers the choice, and doesn't flash.</p></div>
   </div>
 </section>
 
 <section class="sec">
-  <p class="sec-eyebrow">Use it — no build required</p>
+  <p class="sec-eyebrow">Use it without a build</p>
   <div class="use-grid">
     <div class="use-step">
       <div class="use-h"><span class="use-n">1</span> Load Spark from a CDN</div>
@@ -165,7 +165,7 @@
 &lt;/script&gt;</pre>
     </div>
     <div class="use-step">
-      <div class="use-h"><span class="use-n">2</span> Import a component — even from a URL</div>
+      <div class="use-h"><span class="use-n">2</span> Import a component, from your site or from a URL</div>
 <pre class="ucode" spark-ignore>&lt;div import=<span class="k">"components/card"</span>&gt;&lt;/div&gt;
 
 &lt;!-- …or straight from anywhere --&gt;
@@ -173,7 +173,7 @@
   gh/you/repo/card.html"</span>&gt;&lt;/div&gt;</pre>
     </div>
   </div>
-  <p class="use-note">Serve any static folder (<code>bunx serve</code>) — no install, no bundler, no compiler. <a href="{app.base}/docs">Read the docs →</a></p>
+  <p class="use-note">Serve the folder with any static server (<code>bunx serve</code>). Nothing to install or compile. <a href="{app.base}/docs">Read the docs →</a></p>
 </section>
 
 <section class="sec">

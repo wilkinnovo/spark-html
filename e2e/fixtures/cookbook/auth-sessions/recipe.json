@@ -3,7 +3,7 @@
   "modes": [
     "ssr"
   ],
-  "description": "Email/password sessions with zero config: one auth line in spark.json, plain HTML forms for sign-up/in/out, and the ambient {session} in server templates. Works with JavaScript disabled.",
+  "description": "Email and password sessions with almost no setup: one auth line in spark.json, plain HTML forms to sign up, sign in and sign out, and {session} available in server templates. It works with JavaScript turned off.",
   "check": {
     "type": "ssr",
     "expect": "Sign in"
