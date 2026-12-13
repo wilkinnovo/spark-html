@@ -57,6 +57,10 @@
       "destination": "/blog/1-8-2-known-issues-sweep.html"
     },
     {
+      "source": "/blog/1-10-0-props-at-script-time-one-rule-for-page-scripts",
+      "destination": "/blog/1-10-0-props-at-script-time-one-rule-for-page-scripts.html"
+    },
+    {
       "source": "/blog/ssr-1-5-0-openapi-schemas-api-mode-fixes",
       "destination": "/blog/ssr-1-5-0-openapi-schemas-api-mode-fixes.html"
     },

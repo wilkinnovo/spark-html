@@ -168,8 +168,14 @@ assets/modules/<pkg>@<version>/, and emits the dev-parity import map
   interactive `spark-ssr` page (handlers or binds), the script becomes the
   CLIENT component only. Compute display fields (formatted dates, counts,
   derived text) in the data source (SQL expression or module), not the page
-  script, or the first paint won't have them. A non-interactive page keeps the
-  escape hatch: its plain script runs server-side. Permanent, by design.
+  script, or the first paint won't have them. A page with no handlers or binds
+  runs the same script on the server instead, once per request (spark-ssr
+  1.6.0+): a static `import` works (`/x.js` = public/, `./x.js` = pages/, or a
+  package), `useStore()` is an empty object, `onMount` never runs, and
+  `req`/`db`/`fetch`/`mail` are available.
+- **Props during a script** (spark-html 1.10+): a component's script sees the
+  values passed to it, not the defaults. It runs once, so `let total =
+  items.length` is a snapshot; use `$: total = items.length` to follow a prop.
 - **SSR response cache and writes outside the server.** In production, the
   full-page cache invalidates on writes THROUGH the server (its API/SQL
   routes). A row changed directly in the database by another process stays

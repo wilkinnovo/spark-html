@@ -2625,7 +2625,7 @@ await test('1.9 props: a string prop stays a string through a kept host (seriali
   assert.equal(host.getAttribute('i'), 'plain text', 'an ordinary string is still written as-is');
 });
 
-await test('1.9 server-run page scripts: functions reach the template; errors name the fix', async () => {
+await test('server-run page scripts: functions, callback lets, imports, useStore — one rule with the browser', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'spark-ssr-19-'));
   mkdirSync(join(dir, 'pages'));
   const P = {
@@ -2633,8 +2633,16 @@ await test('1.9 server-run page scripts: functions reach the template; errors na
     'nestedfn.html': `<script>\n  const ys = [1, 2].map((x) => {\n    function inner(v) { return v + 1; }\n    return inner(x);\n  });\n</script>\n<p id="o">{ys.join(',')}</p>`,
     'nested.html': `<script>\n  const xs = [1, 2, 3].map((x) => {\n    let doubled = x * 2;\n    return doubled;\n  });\n</script>\n<p id="o">{xs.join(',')}</p>`,
     'imp.html': `<script>\n  import { join } from 'node:path';\n  const p = join('a', 'b');\n</script>\n<p id="o">{p}</p>`,
+    'imp-all.html': `<script>\n  import greet, { lower, upper as UP } from '/i18n.js';\n  import * as all from '/i18n.js';\n  const lang = useStore('lang');\n  let mounted = 'none';\n  onMount(() => { mounted = 'ran'; });\n  const line = [greet('es'), lower('HOLA'), UP('hola'), all.code, typeof lang, mounted].join('|');\n</script>\n<p id="o">{line}</p>`,
+    'imp-missing.html': `<script>\n  import x from '/nope.js';\n  const p = 1;\n</script>\n<p id="o">{p}</p>`,
+    'syntax.html': `<script>\n  const = 1;\n</script>\n<p id="o">x</p>`,
+    'sub/_layout.html': `<script>\n  import greet from '/i18n.js';\n  const lang = useStore('lang');\n  const hello = greet(lang.code || 'es');\n</script>\n<nav>{hello}</nav><slot></slot>`,
+    'sub/deep.html': `<p id="o">{hello} deep</p>`,
     'form.html': `<button onclick="{inc}">{n}</button>\n<form action="/api/notes" method="post" redirect="/thanks" flash="Saved {n}"><input name="text"></form>\n<script>\n  let n = 0;\n  function inc() { n++; }\n</script>`,
   };
+  mkdirSync(join(dir, 'pages', 'sub'));
+  mkdirSync(join(dir, 'public'));
+  writeFileSync(join(dir, 'public', 'i18n.js'), `export default (l) => (l === 'es' ? 'Hola' : 'Hello');\nexport const lower = (s) => s.toLowerCase();\nexport const upper = (s) => s.toUpperCase();\nexport const code = 'es';\n`);
   for (const [f, src] of Object.entries(P)) writeFileSync(join(dir, 'pages', f), src);
   const logs = [];
   const ow = console.warn, oe = console.error;
@@ -2647,15 +2655,22 @@ await test('1.9 server-run page scripts: functions reach the template; errors na
     assert.equal(out((await get('/nestedfn')).html), '2,3', 'a nested line-leading function does not break the script');
 
     logs.length = 0;
-    await get('/nested');
-    assert.ok(logs.some((l) => /doubled is not defined/.test(l) && /declared inside a block/.test(l) && /top level/.test(l)),
-      'the nested-let warning names the fix: ' + logs.join(' | '));
+    assert.equal(out((await get('/nested')).html), '2,4,6', 'a line-leading let inside a callback no longer discards the script');
+    assert.ok(!logs.some((l) => /is not defined/.test(l)), 'and nothing is logged: ' + logs.join(' | '));
 
+    // One rule: the script a hydrating page runs in the browser runs here too.
+    assert.equal(out((await get('/imp')).html), 'a/b', 'a static import of a node: module works on the server');
+    assert.equal(out((await get('/imp-all')).html), 'Hola|hola|HOLA|es|object|none',
+      'default, named, renamed and namespace imports of a /public module; useStore is an empty object; onMount never runs');
+    assert.equal(out((await get('/sub/deep')).html), 'Hola deep', 'a layout script with import + useStore no longer breaks a handler-free page');
     logs.length = 0;
-    const imp = await get('/imp');
-    assert.equal(imp.status, 500, 'a page script that cannot compile is still a loud 500');
-    assert.ok(logs.some((l) => /runs its <script> on the server/.test(l) && /await import/.test(l)),
-      'the compile error names the fix: ' + logs.join(' | '));
+    const missing = await get('/imp-missing');
+    assert.equal(missing.status, 200, 'a missing module is a soft failure, like any throw in a page script');
+    assert.ok(logs.some((l) => /imports "\/nope\.js", which is not a file/.test(l)), 'and it says which import: ' + logs.join(' | '));
+    logs.length = 0;
+    const bad = await get('/syntax');
+    assert.equal(bad.status, 500, 'a page script that cannot compile is still a loud 500');
+    assert.ok(logs.some((l) => /does not compile on the server/.test(l)), 'the compile error says where: ' + logs.join(' | '));
 
     const client = (await get('/__spark/page/form')).html;
     assert.ok(/name="_redirect"[^>]*value="\/thanks"|value="\/thanks"[^>]*name="_redirect"/.test(client), 'hydrated form keeps redirect as a hidden field');

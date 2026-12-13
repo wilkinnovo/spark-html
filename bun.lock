@@ -96,7 +96,7 @@
     },
     "packages/spark": {
       "name": "spark-html",
-      "version": "1.9.1",
+      "version": "1.10.0",
       "bin": {
         "spark-html": "./bin/cli.js",
       },
@@ -146,7 +146,7 @@
     },
     "packages/spark-html-language-server": {
       "name": "spark-html-language-server",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "bin": {
         "spark-html-language-server": "bin/cli.js",
       },
@@ -237,7 +237,7 @@
     },
     "packages/spark-ssr": {
       "name": "spark-ssr",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "bin": {
         "spark-ssr": "./bin/cli.js",
       },

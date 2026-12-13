@@ -386,8 +386,8 @@ row of their query. `/robots.txt` respects
 ## Client scripts and other Spark packages
 
 A page's plain `<script>` runs on the server, unless the page is interactive
-(it has handlers or `bind:`s) and declares a data source. Then it becomes the
-script of the page's client component: the four helpers below are available,
+(it has handlers or `bind:`s). Then it becomes the script of the page's
+client component: the four helpers below are available,
 your state is filled from the page's data, any handler the template uses that
 you didn't write is generated, and then your code runs. `<script type="module">`
 and `<script src>` always run in the browser. They're moved into `<head>` after
@@ -415,8 +415,7 @@ the script runs only in the browser. The server renders from the data
 sources and never runs it. So compute display values (formatted dates,
 counts, derived text) in the data source (an SQL expression or a module
 source), not in the page script, or they won't be in the first server
-render. (A page with no handlers or binds works the old way: its plain
-`<script>` runs on the server.) Four helpers are always available, without
+render. Four helpers are always available, without
 imports or `fetch()` code:
 
 | Helper | Does |
@@ -456,6 +455,34 @@ you want none of this, write your own `fetch()` calls and leave out
 Any source can hydrate: a markdown glob, a JS module (with any ORM) or a
 URL. They all hydrate and `refresh()` the same way, with or without a
 database.
+
+### A page with no handlers: the same script, on the server
+
+A page with no handlers and no `bind:`s doesn't hydrate, so its `<script>`
+runs on the server, once per request, and its top-level names reach the
+template. It is the same code a hydrating page would run in the browser
+(since 1.6.0), so one script works either way:
+
+```html
+<script>
+  import { t } from '/i18n.js';            // public/i18n.js, or a package
+  const lang = useStore('lang');           // an empty object on the server
+  const title = t(req.headers['accept-language'], 'welcome');
+</script>
+<h1>{title}</h1>
+```
+
+- A static `import` works. `/x.js` is the file the browser would fetch
+  (`public/x.js`, then the project root), `./x.js` is relative to `pages/`,
+  and anything else is a package.
+- `useStore(name)` returns an empty object. Stores are browser state, so
+  there is nothing in them on the server; read what you need from `req`.
+- `onMount(fn)` never runs.
+- `req`, `db`, `fetch` and `mail` are available here and only here.
+
+A layout's script is joined to the script of every page it wraps, so the
+same holds for layouts. If the script throws, the page still renders and the
+error is logged; if it doesn't compile, the answer is a 500 that says so.
 
 ## Custom endpoints: api/
 

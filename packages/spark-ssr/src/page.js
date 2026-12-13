@@ -8,8 +8,9 @@
  * makePage(app) closes over the serve() context bag; the response-cache
  * policy lives in ./cache.js.
  */
-import { join } from 'node:path';
-import { existsSync } from 'node:fs';
+import { join, resolve, dirname } from 'node:path';
+import { existsSync, statSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { renderFragment, renderFragmentTo, evalExpr } from './render.js';
 import { urlSource, globSource, moduleSource } from './sources.js';
 import { singular } from './parse.js';
@@ -33,32 +34,85 @@ export function makePage(app) {
   const fnNamesOf = (code) =>
     [...String(code).matchAll(/^\s*(?:async\s+)?function\s+([a-zA-Z_$][\w$]*)/gm)].map((m) => m[1]);
 
+  // ONE RULE for a page <script>: it is the same code whether the page
+  // hydrates (it runs in the browser) or not (it runs here, per request). So
+  // what a client script may write must work here too:
+  //   • a static `import` (not legal in a function body) becomes an awaited
+  //     dynamic import of the same module, its names declared in place;
+  //   • `useStore(name)` is an empty object for the request — stores are
+  //     browser state, there is nothing in them on the server;
+  //   • `onMount(fn)` never runs — there is no mount.
+  // The same line-anchored scanner as namesOf: an import statement starts a
+  // line. Returns the rewritten code and the names it declared.
+  const IMPORT_RE = /^([ \t]*)import\s+(?:([\w$*{},\s]+?)\s+from\s+)?(['"])([^'"\n]+)\3[ \t]*;?/gm;
+  function serverImports(code) {
+    const names = [];
+    let n = 0;
+    const out = String(code).replace(IMPORT_RE, (_, indent, clause, q, spec) => {
+      const load = `await __import(${JSON.stringify(spec)})`;
+      if (!clause) return `${indent}${load};`;
+      const m = `__m${n++}`;
+      const parts = [`const ${m} = ${load};`];
+      const named = clause.match(/\{([\s\S]*)\}/);
+      const rest = clause.replace(/\{[\s\S]*\}/, '').split(',').map((x) => x.trim()).filter(Boolean);
+      for (const r of rest) {
+        const ns = r.match(/^\*\s+as\s+([\w$]+)$/);
+        const name = ns ? ns[1] : r;
+        names.push(name);
+        parts.push(`const ${name} = ${ns ? m : m + '.default'};`);
+      }
+      if (named) {
+        const pairs = named[1].split(',').map((x) => x.trim()).filter(Boolean).map((x) => x.split(/\s+as\s+/));
+        names.push(...pairs.map(([imp, local]) => local || imp));
+        parts.push(`const { ${pairs.map(([imp, local]) => (local ? `${imp}: ${local}` : imp)).join(', ')} } = ${m};`);
+      }
+      return indent + parts.join(' ');
+    });
+    return { code: out, names };
+  }
+  // Where a page script's import points on the server. `/x.js` is the URL the
+  // browser would fetch: public/ first, then the project root. `./x.js` is
+  // relative to the pages folder. Anything else is a package (or node:…),
+  // resolved from the project.
+  async function importFor(spec) {
+    if (/^(node:|bun:|https?:)/.test(spec)) return import(spec);
+    let file = null;
+    if (spec.startsWith('/')) file = [join(root, 'public', spec), join(root, spec)].find((f) => existsSync(f));
+    else if (spec.startsWith('.')) file = resolve(app.pagesDir, spec);
+    else {
+      try { file = Bun.resolveSync(spec, root); } catch { return import(spec); }
+      return import(pathToFileURL(file).href);
+    }
+    if (!file || !existsSync(file)) throw new Error(`page <script> imports "${spec}", which is not a file under public/ or the project root`);
+    if (!resolve(file).startsWith(root)) throw new Error(`page <script> imports "${spec}", which is outside the project`);
+    return import(pathToFileURL(file).href + (live ? '?v=' + statSync(file).mtimeMs : ''));
+  }
+
   // Compiled once per parsed page (§3): pd is the mtime-invalidated cache
   // entry, so hanging the AsyncFunction off it recompiles exactly when the
   // file changes — not on every request.
   async function runPageScript(pd, req) {
     if (!pd.scriptFn) {
-      const names = namesOf(pd.code);
-      const fns = fnNamesOf(pd.code).map((n) => `${n}: typeof ${n} === 'function' ? ${n} : undefined`);
+      const { code, names: imported } = serverImports(pd.code);
+      // Every let/const/var that starts a line is returned to the template (a
+      // line scanner, by design). One declared inside a callback is not in
+      // scope at the return — through a typeof guard it is just undefined,
+      // instead of a ReferenceError that discards the whole script.
+      const names = [...new Set(namesOf(code))].filter((n) => !/^__m\d+$/.test(n) && !imported.includes(n))
+        .map((n) => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`);
+      const fns = fnNamesOf(code).map((n) => `${n}: typeof ${n} === 'function' ? ${n} : undefined`);
       try {
-        pd.scriptFn = new AsyncFunction('req', 'db', 'fetch', 'mail', pd.code + '\n;return { ' + [...names, ...fns].join(', ') + ' };');
+        pd.scriptFn = new AsyncFunction('req', 'db', 'fetch', 'mail', '__import', 'useStore', 'onMount',
+          code + '\n;return { ' + [...imported, ...names, ...fns].join(', ') + ' };');
       } catch (e) {
-        // Name the fix, not the parser's complaint ("Unexpected token '{'").
-        throw new Error(`page <script> does not compile on the server (${e.message}). A page with no handler and no bind: runs its <script> on the server as a plain function, where a static \`import\` and \`useStore\` do not exist — use \`const { x } = await import('…')\`, or give the page a handler/bind: so it hydrates and the script runs in the browser.`);
+        throw new Error(`page <script> does not compile on the server (${e.message}). A page with no handler and no bind: runs its <script> on the server, per request, as the body of an async function.`);
       }
     }
-    try { return await pd.scriptFn(req, db, app.makeAppFetch(req), app.mail); }
-    catch (e) {
-      if (!quiet) {
-        // Every let/const/var that STARTS A LINE is returned to the template
-        // (a line scanner, by design). One declared inside a block is not in
-        // scope at the return — say so, instead of only "x is not defined".
-        const m = e instanceof ReferenceError && /^(\S+) is not defined/.exec(e.message);
-        const hint = m && namesOf(pd.code).includes(m[1])
-          ? ` — \`${m[1]}\` is declared inside a block, and every let/const/var that starts a line is returned to the template. Declare it at the top level, or inline the expression.`
-          : '';
-        console.warn(`[spark-ssr] page <script> threw: ${e.message}${hint}`);
-      }
+    const stores = {};
+    try {
+      return await pd.scriptFn(req, db, app.makeAppFetch(req), app.mail, importFor, (name) => (stores[name] ||= {}), () => {});
+    } catch (e) {
+      if (!quiet) console.warn(`[spark-ssr] page <script> threw: ${e.message}`);
       if (live) e.__sparkPageScript = true;
       return {};
     }
