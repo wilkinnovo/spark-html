@@ -75,6 +75,9 @@ for (const tpl of TEMPLATES) {
     // Collect console errors.
     const pageErrors = [];
     page.on('pageerror', err => pageErrors.push(err.message));
+    // A template must hydrate without the runtime reporting a broken expression.
+    const sparkErrors = [];
+    page.on('console', (m) => { if (/\[spark\] (Error|Syntax)/.test(m.text())) sparkErrors.push(m.text()); });
 
     const resp = await page.request.get(url);
     expect(resp.status()).toBe(200);
@@ -83,6 +86,7 @@ for (const tpl of TEMPLATES) {
 
     // Check for page errors.
     expect(pageErrors).toEqual([]);
+    expect(sparkErrors).toEqual([]);
 
     // Title check.
     await expect(page).toHaveTitle(tpl.title);
@@ -100,6 +104,24 @@ for (const tpl of TEMPLATES) {
         break;
       case 'ssr':
         await expect(page.locator('h1')).toContainText('Ada Spark');
+        // The post cards are server-rendered with the whole row as a JSON
+        // prop. Hydration must keep them (1.9.0 emptied every card).
+        await expect(page.locator('.card a').first()).toHaveAttribute('href', /^\/blog\/.+/);
+        await expect(page.locator('.card a').first()).not.toBeEmpty();
+        // The signed-in admin page is the interactive, database-driven one: it
+        // hydrates as a client component, and the layout's script-less nav gets
+        // its props from it (1.9.0 logged "blog is not defined" there). The
+        // account is the template's own seed user (seed/users.json).
+        await page.goto(`http://localhost:${tpl.port}/login`, { waitUntil: 'networkidle' });
+        await page.fill('input[name=email]', 'me@spark-html.com');
+        await page.fill('input[name=password]', 'spark');
+        await page.click('form.login button');
+        await page.waitForURL(/\/admin/);
+        await page.waitForLoadState('load'); // not networkidle: the page keeps a live connection open
+        await expect(page.locator('.brand')).toContainText('Ada Spark');
+        await expect(page.locator('.links a.on')).toHaveText('Manage');
+        await page.waitForTimeout(500); // let hydration finish before reading the console
+        expect(sparkErrors).toEqual([]);
         break;
       case 'ssr-nodb':
         await expect(page.locator('h1')).toContainText('Spark Notes');

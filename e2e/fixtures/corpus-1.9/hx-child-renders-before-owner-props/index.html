@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><title>hx-child-renders-before-owner-props</title></head><body>
+<!-- A script-less child whose dynamic props come from an owner that is still
+     loading (an await in its script; on a hydrated spark-ssr page, the page
+     component itself). The child's first render has no props yet — that pass is
+     provisional and must not be reported: 1.9.0 logged "label is not defined"
+     and "path is not defined" on every such page, though the final DOM was right. -->
+<div id="app"><div import="owner"></div></div>
+<script type="module">
+import * as S from '/spark.js';
+const { mount } = S;
+const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+window.__r = {};
+const r = window.__r;
+try {
+
+await mount('#app'); await tick(260);
+r.text = document.querySelector('.out')?.textContent.replace(/\s+/g, ' ').trim();
+r.cls = document.querySelector('.out span')?.className;
+r.expected = { text: 'Ada · /admin', cls: 'on' };
+
+} catch (e) { r.threw = String(e && e.stack || e); }
+window.__done = true;
+</script></body></html>

@@ -48,6 +48,10 @@ const judge = {
   'ov-dev-overlay': (g, e) => sub(g, e),
   'h28-function-hoisting': (g, e) => eq(g.rendered, e),
   'hy-hydrate-slow-parent-child-prop': (g, e) => sub(g, e),
+  // 1.9.1: an ownerless placeholder (server-rendered island, top-level static JSON) reads its attribute text as the value.
+  // 1.9.1: a child's render before its owner has delivered props is provisional — right DOM, and no error lines.
+  'hx-child-renders-before-owner-props': (g, e, logs) => sub(g, e) && !/\[spark\] (Error|Syntax)/.test(logs),
+  'hz-ownerless-server-props': (g, e, logs) => sub(g, e) && !/\[spark\] (Error|Syntax)/.test(logs),
   // PASS = loud: the inert attribute is named in a warning (the runtime never implemented @event).
   'at-click-shorthand-is-inert': (g, e, logs) => /does nothing/.test(logs),
 };

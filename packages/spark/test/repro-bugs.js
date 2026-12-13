@@ -219,10 +219,44 @@ async function test_pin_hidden_bind_and_svg() {
   console.log('  pinned -- hidden-container bind keeps value; svg width/height stay');
 }
 
+// --- 1.9.0 - Server-rendered object props dropped on hydration ---------
+// Root cause: props v2 classified EVERY {…} attribute as dynamic (evaluated in
+// the scope that authored the placeholder). A placeholder nobody authored in a
+// scope — what spark-ssr / spark-prerender emit for a non-interactive page, or
+// a top-level <div import post='{"a":1}'> — has no such scope, so its JSON
+// props were never delivered: the generated SSR blog hydrated to empty cards
+// ("post is not defined"). Contract, as before 1.9: no authoring scope ⇒ the
+// attribute text IS the value, read by coerce().
+async function test_bug_1_9_0_ownerless_json_props() {
+  component('card191', '<article><a class="l" href="/blog/{post.slug}">{post.title}</a><i class="n">{items.length}</i><b class="t">{note}</b></article>');
+  component('card191s', '<p class="s">{post.title}</p><script>export let post = null;</script>');
+  body.childNodes = [];
+  parseHTML('<div import="card191"></div><div import="card191" name="card191"><article><a class="l">stale</a></article></div><div import="card191s"></div>', body);
+  var hosts = body.childNodes.filter(function (n) { return n.getAttribute; });
+  hosts[0].setAttribute('post', JSON.stringify({ title: 'Zero', slug: 'zero' }));
+  hosts[0].setAttribute('items', JSON.stringify([{ n: 1 }, { n: 2 }]));
+  hosts[0].setAttribute('note', 'Use {curly} braces');
+  hosts[1].setAttribute('post', JSON.stringify({ title: 'Hydrated', slug: 'hy' }));
+  hosts[1].setAttribute('items', '[]');
+  hosts[1].setAttribute('note', 'x');
+  hosts[2].setAttribute('post', JSON.stringify({ title: 'Scripted' }));
+  await mount();
+  await new Promise(r => setTimeout(r, 20));
+  var links = body.querySelectorAll('.l');
+  assert.equal(links[0].textContent, 'Zero', '1.9.0: a JSON object attribute on an ownerless placeholder is the prop');
+  assert.equal(links[0].getAttribute('href'), '/blog/zero', '1.9.0: and it feeds attribute interpolation');
+  assert.equal(body.querySelector('.n').textContent, '2', '1.9.0: an array of objects arrives as an array');
+  assert.equal(body.querySelector('.t').textContent, 'Use {curly} braces', '1.9.0: a brace-bearing string stays the literal string');
+  assert.equal(links[1].textContent, 'Hydrated', '1.9.0: the prerendered (import + name) form hydrates with its JSON prop');
+  assert.equal(body.querySelector('.s').textContent, 'Scripted', '1.9.0: same for a component with a script');
+  console.log('  1.9.0 -- ownerless placeholders read JSON / brace attributes as values');
+}
+
 // --- Run ---------------------------------------------------------------
 var passed = 0, failed = 0;
 var fns = [test_bug_0_27_12, test_bug_0_27_13, test_bug_0_27_14, test_bug_1_0_2_empty_string_prop,
-  test_bug_bool_attr_falsy, test_bug_eager_literal_src, test_pin_hidden_bind_and_svg];
+  test_bug_bool_attr_falsy, test_bug_eager_literal_src, test_pin_hidden_bind_and_svg,
+  test_bug_1_9_0_ownerless_json_props];
 for (var i = 0; i < fns.length; i++) {
   try {
     await fns[i]();

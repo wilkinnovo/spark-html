@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><title>hz-ownerless-server-props</title></head><body>
+<!-- What spark-ssr / spark-prerender send for a NON-interactive page: component
+     placeholders outside any component, with evaluated props written back as
+     attribute text (JSON for objects and arrays). No scope authored them, so
+     the text IS the value. 1.9.0 classified every {…} attribute as dynamic and
+     never delivered these: the generated SSR blog hydrated to empty cards. -->
+<div id="app">
+  <div import="card" class="a" post='{"title":"Zero","slug":"zero"}' items='[{"n":1},{"n":2}]' note="Use {curly} braces"></div>
+  <div import="card" name="card" class="b" post='{"title":"Hydrated","slug":"hy"}' items="[]" note="x"><article><a class="l" href="/blog/hy">Hydrated</a><i class="n">0</i><b class="t">x</b></article></div>
+</div>
+<script type="module">
+import * as S from '/spark.js';
+const { mount } = S;
+const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const q = (s) => document.querySelector(s);
+window.__r = {};
+const r = window.__r;
+try {
+
+await mount('#app'); await tick(80);
+r.title = q('.a .l')?.textContent; r.href = q('.a .l')?.getAttribute('href');
+r.count = q('.a .n')?.textContent; r.note = q('.a .t')?.textContent;
+r.hydrated = q('.b .l')?.textContent; r.hydratedHref = q('.b .l')?.getAttribute('href');
+r.expected = { title: 'Zero', href: '/blog/zero', count: '2', note: 'Use {curly} braces', hydrated: 'Hydrated', hydratedHref: '/blog/hy' };
+
+} catch (e) { r.threw = String(e && e.stack || e); }
+window.__done = true;
+</script></body></html>

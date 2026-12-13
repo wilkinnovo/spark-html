@@ -1,0 +1,6 @@
+<div import="child" label="{name}" path="{p}"></div>
+<script>
+  await new Promise((r) => setTimeout(r, 60)); // the owner's scope is pending while the child boots
+  let name = 'Ada';
+  let p = '/admin';
+</script>
