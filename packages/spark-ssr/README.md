@@ -1,8 +1,8 @@
 # spark-ssr
 
-**Zero config. No build. SSR the Spark way.**
+Server rendering for Spark on Bun, with no config and no build step.
 
-The framework reads the HTML template and infers everything:
+spark-ssr reads your HTML templates and works out the backend from them:
 
 ```html
 <!-- index.html -->
@@ -27,24 +27,25 @@ The framework reads the HTML template and infers everything:
 bun spark-ssr
 ```
 
-That's it — the table is **created for you** (the template is the schema),
-the REST API exists, the page is server-rendered and hydrated, and `live`
-keeps every open tab in sync.
+That's all you need. The `todos` table is created from what the template
+uses, the REST API is there, the page is rendered on the server and becomes
+interactive in the browser, and `live` keeps every open tab in sync.
 
-| The template says                               | The framework knows                          |
+| The template has                                | spark-ssr concludes                          |
 | ----------------------------------------------- | -------------------------------------------- |
 | `<template each="todo in todos">`               | You need data called `todos`                 |
 | `table="todos"`                                 | It's backed by the `todos` table             |
 | `{todo.title}` interpolation                    | `title` is a TEXT column                     |
 | `bind:checked="todo.done"`                      | `done` is a boolean column                   |
-| `onclick={add}` (outside the loop)              | `POST /api/todos` — insert                   |
-| `bind:checked` + `onchange={patch}` (in loop)   | `PATCH /api/todos/:id` — update `done`       |
-| `onclick={remove}` (inside the loop)            | `DELETE /api/todos/:id` — remove the row     |
+| `onclick={add}` (outside the loop)              | `POST /api/todos` inserts a row              |
+| `bind:checked` + `onchange={patch}` (in loop)   | `PATCH /api/todos/:id` updates `done`        |
+| `onclick={remove}` (inside the loop)            | `DELETE /api/todos/:id` removes the row      |
 | `bind:value="draft"`                            | Local state variable `draft`                 |
-| `user_id` column in the table                   | Auth — `WHERE user_id = :session.id`         |
+| `user_id` column in the table                   | Rows are per user: `WHERE user_id = :session.id` |
 | `required maxlength="120"` on a form input      | The server validates the same rules          |
 
-No `<script>`. No SQL. No ORM. No server file. No setup.js. No build step.
+You didn't write a `<script>`, SQL, a server file, a setup script or a build
+config.
 
 ## Config (spark.json)
 
@@ -57,30 +58,31 @@ No `<script>`. No SQL. No ORM. No server file. No setup.js. No build step.
 }
 ```
 
-`sqlite://./dev.db` works too (Bun ships both drivers). `ENV.*` values resolve
-from the environment at startup. `cors: true` allows all origins on `/api/*`;
-an array allows specific ones. `fonts` renders spark-html-font's head tags
-(preloads, `@font-face` with a size-adjusted no-shift fallback, a
-`--font-<slug>` var) into every page — same shapes as its build-pipeline step.
-`mail` wires the sender for jobs and handlers (see below). `maxBodyMb` caps any
-request body (default 10) — an over-limit upload is rejected with `413` at the
-socket, before it buffers.
+`sqlite://./dev.db` works too (Bun includes both drivers). `ENV.*` values are
+read from the environment at startup. `cors: true` allows every origin on
+`/api/*`, and an array allows only the ones listed. `fonts` adds
+spark-html-font's tags to every page (preloads, `@font-face` with a fallback
+sized to avoid layout shift, and a `--font-<slug>` variable), in the same
+format as its build step. `mail` sets up sending for jobs and handlers (see
+below). `maxBodyMb` limits the size of any request body (default 10). A
+bigger upload is rejected with `413` before it's read into memory.
 
-**No spark.json at all?** `db` defaults to `sqlite://./dev.db`, so
-`bun spark-ssr` runs on a folder holding one `index.html` — zero config to
-begin. (A spark.json that *exists* but omits `db` stays deliberately
-database-free — the markdown-blog mode.)
+If there's no spark.json at all, `db` defaults to `sqlite://./dev.db`, so
+`bun spark-ssr` works on a folder with just an `index.html`. (A spark.json
+that exists but has no `db` means no database, which is how the markdown blog
+works.)
 
 ## Routing
 
-The filesystem is the router. `pages/index.html` → `/`,
-`pages/blog/[slug].html` → `/blog/:slug` (`:slug` binds into queries).
-Without a `pages/` folder, `*.html` at the project root serve the same way.
+Files are routes. `pages/index.html` is `/` and `pages/blog/[slug].html` is
+`/blog/:slug` (`:slug` can be used in queries). Without a `pages/` folder,
+the `*.html` files in the project root are served the same way.
 
-## Layouts — folders own their chrome
+## Layouts
 
-`pages/_layout.html` wraps every page in the folder (nested folders nest
-their layouts). A layout is a component; `<slot>` is the page:
+`pages/_layout.html` wraps every page in its folder, and layouts in
+subfolders nest inside it. A layout is a component, and `<slot>` is where the
+page goes:
 
 ```html
 <!-- pages/_layout.html -->
@@ -95,10 +97,11 @@ their layouts). A layout is a component; `<slot>` is the page:
 </spark-ssr>
 ```
 
-The layout's `<spark-ssr>` vars are in scope for every page it wraps. Head
-tags lift from layout AND page; the page wins on conflicts.
+Variables from the layout's `<spark-ssr>` blocks can be used in every page it
+wraps. Head tags are taken from both the layout and the page, and the page's
+tags win when they conflict.
 
-## Named data — the block says what it feeds
+## Named data
 
 ```html
 <spark-ssr>
@@ -107,16 +110,16 @@ tags lift from layout AND page; the page wins on conflicts.
 </spark-ssr>
 ```
 
-`var = SELECT …` is page data with no endpoint exposed — what most pages
-actually want. Write `GET /api/posts → posts = SELECT …` when you also want
-a public endpoint. Name/singular/fallback matching still works for
-`table="…"` blocks and unnamed routes — nothing breaks.
+`var = SELECT …` gives the page its data without creating an endpoint, which
+is what most pages need. Write `GET /api/posts → posts = SELECT …` if you
+also want a public endpoint. `table="…"` blocks and unnamed blocks still
+match by name, singular form or fallback, as before.
 
-`:` params inject automatically: path params (`:slug`), query string (`:q`),
-form/JSON body (`:body.title`), session (`:session.id`), headers
-(`:header.x-forwarded-for`), uploads (`:file.url`).
+`:` params are filled in for you: path params (`:slug`), the query string
+(`:q`), the form or JSON body (`:body.title`), the session (`:session.id`),
+headers (`:header.x-forwarded-for`) and uploads (`:file.url`).
 
-## Sources beyond SQL — same block, more worlds
+## Sources other than SQL
 
 ```html
 <spark-ssr>
@@ -126,12 +129,14 @@ form/JSON body (`:body.title`), session (`:session.id`), headers
 </spark-ssr>
 ```
 
-- **URL** — server-side fetch, JSON parsed; `:slug`-style params interpolate.
-- **Glob** — files become rows: front-matter → columns, body → `.body`,
-  filename → `.slug`. A blog with no database at all. (`{post.body}` renders
-  text; markdown rendering is a companion package's job.)
-- **Module** — default export `(req, db) => value`. The escape hatch gets a
-  declarative front door.
+- URL: fetched on the server and parsed as JSON. Params like `:slug` are
+  filled in.
+- Glob: each file is a row. Front matter becomes columns, the body is
+  `.body` and the file name is `.slug`. That's a blog without a database.
+  (`{post.body}` renders as text; turning markdown into HTML is up to you or
+  another package.)
+- Module: the default export is `(req, db) => value`, for anything the other
+  sources can't do.
 
 ## Status, redirect, and guard
 
@@ -144,22 +149,24 @@ form/JSON body (`:body.title`), session (`:session.id`), headers
 <spark-ssr guard="session" redirect="/login" />
 ```
 
-`status="…"` on a rendered branch sets the response status — crawlers stop
-indexing a 200-that-means-404. `guard="expr"`: when falsy, `redirect="…"`
-answers 303, `status="401"` sets the code, default 403. An `is_admin` (or
-`role`) column on the auth table rides into the session, so
-`guard="session.is_admin"` works — and admins read scoped tables unscoped.
+`status="…"` on a branch sets the response status, so search engines don't
+index a "not found" page served with a 200. With `guard="expr"`, when the
+expression is false, `redirect="…"` sends a 303, `status="401"` sets that
+code, and the default is 403. An `is_admin` (or `role`) column on the auth
+table is copied into the session, so `guard="session.is_admin"` works, and
+admins can read per-user tables in full.
 
-**You rarely write the 404, though.** A `[param]` page whose single-row lookup
-comes back empty **404s automatically** — the `<template else status="404">`
-above is only for a custom message. And every error status renders a **styled
-default page** with no file to write; drop a `pages/404.html` (or `500.html`,
-any `<status>.html`) to override it. With `auth` configured, a bare
-`guard="session"` defaults to redirecting to `/login`.
+Usually you don't need to write the 404 yourself. A `[param]` page whose
+single-row lookup finds nothing returns a 404 automatically. The
+`<template else status="404">` above is only for a custom message. Every
+error status also has a styled default page. Add `pages/404.html` (or
+`500.html`, or any `<status>.html`) to replace it. With `auth` set up, a
+bare `guard="session"` redirects to `/login` by default.
 
 ## Forms without JavaScript
 
-The auto-CRUD endpoints answer a browser like a browser:
+The generated endpoints answer a plain browser form the way a browser
+expects:
 
 ```html
 <form action="/api/posts" method="post" redirect="/admin">
@@ -169,10 +176,11 @@ The auto-CRUD endpoints answer a browser like a browser:
 </form>
 ```
 
-A plain form post that succeeds 303s back to the referrer (or the form's
-`redirect="…"`); the page re-renders with fresh data. **The app works with
-JavaScript disabled.** `redirect` and `flash` survive on pages that hydrate
-too (as of 1.4.1 — a hydrated form used to lose both). Login and logout are forms too:
+When a plain form post succeeds, the server redirects back with a 303 (to the
+page it came from, or to the form's `redirect="…"`), and the page renders
+with the new data. The app works with JavaScript turned off. `redirect` and
+`flash` also work on pages that hydrate (since 1.4.1; before that, a
+hydrated form lost both). Login and logout are forms too:
 
 ```html
 <form action="/api/users?auth" method="post">
@@ -183,15 +191,15 @@ too (as of 1.4.1 — a hydrated form used to lose both). Login and logout are fo
 <form action="/api/logout" method="post"><button>Sign out</button></form>
 ```
 
-### The form is the validator
+### Validation comes from the form
 
-`required`, `maxlength`, `min`/`max`, `type="email"`, `pattern` — the
-constraint attributes you already wrote for the browser run again on the
-server before the matching auto-CRUD write. Violations answer `422` with
-`{ errors: { title: "…" } }` (JSON) or re-render the page with `{errors.title}`
-and `{values.title}` in scope (form post).
+The validation attributes you already wrote for the browser (`required`,
+`maxlength`, `min` and `max`, `type="email"`, `pattern`) are checked again on
+the server before the write. A failure returns `422` with
+`{ errors: { title: "…" } }` for JSON, or renders the page again with
+`{errors.title}` and `{values.title}` available for a form post.
 
-## The template is the schema
+## Tables from templates
 
 ```bash
 bun spark-ssr db        # show inferred schema vs live DB (a diff)
@@ -200,64 +208,70 @@ bun spark-ssr db push   # apply additive changes (create tables, add columns)
 bun spark-ssr db push --force   # …and destructive ones (retype, drop columns)
 ```
 
-Column inference: `{todo.title}` → TEXT, `bind:checked` → boolean,
-`type="number"` inputs → numeric, `id`/`created_at` always, `user_id` when
-auth is configured and the page reads the session. Seed rows sharpen types:
+Column types are inferred: `{todo.title}` is TEXT, `bind:checked` is a
+boolean, `type="number"` inputs are numeric, `id` and `created_at` are always
+there, and `user_id` is added when auth is set up and the page reads the
+session. Seed rows make the types more precise:
 
 ```html
 <spark-ssr table="todos" seed="./seed/todos.json" live />
 ```
 
-Seeds apply once, idempotently (only into an empty table; auth-table
-passwords hash on the way in). `serve` runs the safe half automatically —
-missing tables are created and seeds applied at startup, so a fresh clone
-runs on `bun spark-ssr` alone. **Safe evolution:** additive changes (new
-tables, new columns) apply freely; a destructive one — dropping a column the
-templates no longer name, or a **retype** (a column whose implied type
-changed) — is reported by `db diff` and needs `db push --force`. On SQLite a
-forced retype rebuilds the table and copies the rows across; it never silently
-drops data. Seed files are never served as static assets.
+Seeds are applied once, and only to an empty table (passwords in the auth
+table are hashed as they go in). `serve` does the safe part on its own: at
+startup it creates missing tables and applies seeds, so a fresh clone runs
+with just `bun spark-ssr`. Changes that only add things (new tables, new
+columns) are applied freely. Changes that remove or alter data, like
+dropping a column the templates no longer use or changing a column's type,
+are shown by `db diff` and need `db push --force`. On SQLite, a forced type
+change rebuilds the table and copies the rows over, so no data is dropped
+without you asking. Seed files are never served to the browser.
 
-## `live` — HTML that reacts across the wire
+## `live`
 
 ```html
 <spark-ssr table="todos" live />
 ```
 
-Every write through the server pings `/__spark/live` (SSE) with the table
-name; hydrated pages refetch through their own session — every open tab
-updates, scoping intact. No socket code, no pub/sub. spark-html-websocket
-stays for custom protocols; `live` is the zero-config 90%.
+Every write that goes through the server sends the table name to
+`/__spark/live` (Server-Sent Events). Pages that have hydrated fetch their
+data again with their own session, so every open tab updates and each user
+still only sees their own rows. You don't write any socket or pub/sub code.
+For your own protocols there's spark-html-websocket; `live` covers the usual
+case without config.
 
-## Lists — `?page`, `?sort`, `?q`
+## Lists: `?page`, `?sort`, `?q`
 
 ```html
 <spark-ssr table="recipes" limit="20" search="title,ingredients" />
 ```
 
-- `?page=2` → `LIMIT/OFFSET`, plus `{recipes.total}` and `{recipes.pages}`.
-- `?sort=created_at:desc` → validated against real columns, then `ORDER BY`.
-- `?q=…` → `LIKE` across the block's `search="…"` columns.
+- `?page=2` becomes `LIMIT`/`OFFSET`, and you get `{recipes.total}` and
+  `{recipes.pages}`.
+- `?sort=created_at:desc` is checked against the real columns and becomes
+  `ORDER BY`.
+- `?q=…` becomes a `LIKE` search over the block's `search="…"` columns.
 
-`cache="60"` on any block adds a per-source TTL, invalidated automatically
-when a table it reads from changes.
+`cache="60"` on any block caches that source for 60 seconds. The cache is
+cleared when a table it reads changes.
 
-## Background jobs & mail
+## Background jobs and mail
 
 ```html
 <spark-ssr job="digest"  every="1d" />              <!-- jobs/digest.js on a schedule -->
 <spark-ssr job="onOrder" on="insert:orders" />      <!-- …after every matching write -->
 ```
 
-A job is a module `jobs/<name>.js` with the same shape as a data source —
-`export default (req, db) => …`. `every="…"` (`ms`/`s`/`m`/`h`/`d`) schedules
-it; `on="insert:orders"` (or `update:`/`delete:`/`*:`) fires it after a write,
-with the affected row on `req.row`.
+A job is a module at `jobs/<name>.js` with the same shape as a data source:
+`export default (req, db) => …`. `every="…"` (`ms`, `s`, `m`, `h`, `d`) runs
+it on a schedule, and `on="insert:orders"` (or `update:`, `delete:`, `*:`)
+runs it after a write, with the row on `req.row`.
 
-Mail is one line of config — `"mail"` in spark.json is a module
-(`"./lib/mail.js"`, default export `(msg, ctx)`) or a `{ url, from, headers }`
-webhook. `mail()` is in scope in every page/api/middleware `<script>` and on
-`req.mail` in jobs; with nothing configured it logs, so it always resolves.
+For mail, set `"mail"` in spark.json to a module (`"./lib/mail.js"`, whose
+default export is `(msg, ctx)`) or to a webhook `{ url, from, headers }`.
+`mail()` is available in every page, api and middleware `<script>`, and as
+`req.mail` in jobs. If nothing is set up, it logs the message, so calls
+never fail.
 
 ```js
 // jobs/onOrder.js
@@ -266,55 +280,57 @@ export default async (req, db) => {
 };
 ```
 
-## OpenAPI + a typed client — generated, never authored
+## OpenAPI and a typed client
 
-- **`/__spark/openapi.json`** — an OpenAPI 3.1 document of every endpoint the
-  templates imply, with path params and request/response shapes.
-- **`/__spark/client.ts`** — a typed `createClient()` with one method per
-  route. External consumers and tests get types for free.
+- `/__spark/openapi.json` is an OpenAPI 3.1 description of every endpoint
+  your templates create, with path params and request and response shapes.
+- `/__spark/client.ts` is a typed `createClient()` with one method per
+  route, for other programs and for tests.
 
-Both derive from the live route table and ship in production too.
+Both are generated from the current routes and are available in production
+too.
 
 ## Dev tools
 
-- **Error overlay** — a failing query or throwing page script puts the real
-  error (message, stack) on the page instead of a bare 500.
-- **Unresolved-var banner** — "this page reads `{posts}` but no source
-  provides it — nearest source: `published`". The silent-blank bug becomes
-  a sentence.
-- **`/__spark/plan`** — every route, table, endpoint, and each page's
-  var → source bindings. "View source" for the inferred backend.
-- **Live reload** — every edit (pages, layouts, components, queries,
-  middleware, css, markdown) refreshes the browser via SSE.
+- Error overlay: when a query fails or a page script throws, you see the real
+  error and stack on the page instead of a bare 500.
+- Missing-variable banner: for example, "this page reads `{posts}` but no
+  source provides it; nearest source: `published`". A page that would
+  silently render blank tells you why.
+- `/__spark/plan`: every route, table and endpoint, and which source feeds
+  each variable on each page. It shows you the backend spark-ssr inferred.
+- Live reload: any change (pages, layouts, components, queries, middleware,
+  CSS, markdown) refreshes the browser over SSE.
 
-All dev-only; `start` and compiled builds ship none of it.
+These are only in dev. `start` and compiled builds don't include them.
 
-## The page owns its \<head\> — and SEO comes free
+## Each page sets its own head
 
-Literal `<title>`/`<meta>`/`<link>` tags at the top of a page lift into the
-document head, `{expr}`-interpolated against the page's data
-(spark-html-head's `/ssr` module does the lifting):
+`<title>`, `<meta>` and `<link>` tags at the top of a page are moved into the
+document head, with `{expr}` filled in from the page's data (the `/ssr`
+module of spark-html-head does this):
 
 ```html
 <title>{post.title} · My Blog</title>
 <meta name="description" content="{post.excerpt}">
 ```
 
-`og:title`/`og:description` derive from those unless overridden.
-`/sitemap.xml` is generated from the pages — `[param]` routes enumerate
-their bound query. `/robots.txt` honors `<meta name="robots" content="noindex">`
-and guards. Author your own files in `public/` to override any of it.
+`og:title` and `og:description` are taken from those unless you set them.
+`/sitemap.xml` is generated from your pages, and `[param]` routes list every
+row of their query. `/robots.txt` respects
+`<meta name="robots" content="noindex">` and guards. Put your own files in
+`public/` to replace any of these.
 
-## Client scripts and the family
+## Client scripts and other Spark packages
 
-A page's plain `<script>` runs on the **server** (the escape hatch) — *unless*
-the page is interactive (has handlers or `bind:`s) and declares a data source.
-Then it becomes the page's **client component** script: the four ambient
-helpers below are in scope, your state is seeded from the page's data, any
-handler the template references but you didn't write is synthesized, and your
-code is appended. `<script type="module">` and `<script src>` are always
-**client** scripts — they lift into `<head>` after an auto-generated importmap,
-so bare imports of the Spark family just work, no build:
+A page's plain `<script>` runs on the server, unless the page is interactive
+(it has handlers or `bind:`s) and declares a data source. Then it becomes the
+script of the page's client component: the four helpers below are available,
+your state is filled from the page's data, any handler the template uses that
+you didn't write is generated, and then your code runs. `<script type="module">`
+and `<script src>` always run in the browser. They're moved into `<head>` after
+a generated import map, so bare imports of Spark packages work without a
+build:
 
 ```js
 // public/app.js
@@ -322,35 +338,35 @@ import { theme } from 'spark-html-theme';
 theme();
 ```
 
-Every `spark-html-*` package in your dependencies is importmap-mapped and
-served at `/@modules/<name>/…`. Depend on **spark-html-theme** and the
-no-flash init snippet is inlined in every head automatically; depend on
-**spark-html-image** and `spark-ssr build` runs its webp/srcset pass over
-`dist/` — and uploads get a webp variant at write time (`:file.url` points
-at it; `:file.original` keeps the source file).
+Every `spark-html-*` package in your dependencies is added to the import map
+and served at `/@modules/<name>/…`. If you depend on spark-html-theme, the
+script that prevents a theme flash is added to every head. If you depend on
+spark-html-image, `spark-ssr build` runs its webp and srcset pass over
+`dist/`, and uploads get a webp copy when they're saved (`:file.url` points
+to it, `:file.original` to the uploaded file).
 
-## Page scripts — ambient helpers, less boilerplate
+## Page scripts and the built-in helpers
 
-An interactive page (handlers or `bind:`s) that declares data hydrates, and its
-`<script>` becomes the client component. One deliberate limit to know: on a
-hydrating page that script runs on the **client only** — the server renders
-from the data sources alone and never executes it. Compute display fields
-(formatted dates, view counts, derived text) in the **data source** (SQL
-expression or a module source), not in the page script, or the first
-server-rendered paint won't have them. (A page with no handlers or binds keeps
-the classic behavior: its plain `<script>` runs on the server — the escape
-hatch.) Four helpers are always in scope — no imports, no `fetch()` plumbing:
+On an interactive page (handlers or `bind:`s) that declares data, the
+`<script>` becomes the client component. One thing to know: on such a page
+the script runs only in the browser. The server renders from the data
+sources and never runs it. So compute display values (formatted dates,
+counts, derived text) in the data source (an SQL expression or a module
+source), not in the page script, or they won't be in the first server
+render. (A page with no handlers or binds works the old way: its plain
+`<script>` runs on the server.) Four helpers are always available, without
+imports or `fetch()` code:
 
 | Helper | Does |
 |---|---|
 | `api_create(body)` | POST to the page's table, returns the row |
 | `api_update(id, body)` | PATCH a row by id |
 | `api_delete(id)` | DELETE a row by id |
-| `refresh()` | Re-run **every** source (table, SQL, URL, glob, module) and reassign the page's vars |
+| `refresh()` | Run every source again (table, SQL, URL, glob, module) and reassign the page's variables |
 
-Your state is seeded from the page's data (don't re-declare it), and every
-handler the template references is **synthesized if you don't write it** — so an
-admin page can be just its custom bits:
+Your state is filled from the page's data, so don't declare it again. Any
+handler the template uses that you don't write is generated for you, so an
+admin page can contain only the parts that are special to it:
 
 ```html
 <input bind:value="title"><button onclick={create}>Save</button>
@@ -369,18 +385,19 @@ admin page can be just its custom bits:
 <spark-ssr table="posts" />
 ```
 
-`<spark-ssr auto="create,remove">` narrows which handlers are synthesized;
-`auto="none"` keeps only the helpers. Several tables on one page? Pass the table
-explicitly: `api_create('posts', {…})`, `api_update('todos', id, {…})`. Want
-none of it — write your own `fetch()` and don't set `table=`; that's the
-classic escape hatch, untouched.
+`<spark-ssr auto="create,remove">` limits which handlers are generated, and
+`auto="none"` keeps only the helpers. With several tables on one page, name
+the table: `api_create('posts', {…})`, `api_update('todos', id, {…})`. If
+you want none of this, write your own `fetch()` calls and leave out
+`table=`.
 
-Hydration is **source-agnostic**: a markdown glob, a JS module (any ORM), a URL
-mashup — all hydrate and `refresh()` the same way, no database required.
+Any source can hydrate: a markdown glob, a JS module (with any ORM) or a
+URL. They all hydrate and `refresh()` the same way, with or without a
+database.
 
-## Custom endpoints — api/
+## Custom endpoints: api/
 
-`api/stats.html` auto-serves as `GET /api/stats`:
+`api/stats.html` is served as `GET /api/stats`:
 
 ```html
 <spark-ssr>
@@ -388,101 +405,102 @@ mashup — all hydrate and `refresh()` the same way, no database required.
 </spark-ssr>
 ```
 
-Or drop to a `<script>` (runs server-side; `req`, `res`, `db`, `fetch` in
-scope; the return value becomes the JSON response).
+Or use a `<script>`, which runs on the server with `req`, `res`, `db` and
+`fetch` available. Whatever it returns is sent as JSON.
 
 ## Everything else
 
-- **Components** — `<div import="/components/card" title="{post.title}">`
-  inlines at render time; components are pure UI.
-- **Auth** — built-in email/password sessions (`POST /api/users?auth` logs in,
-  passwords hash on insert), or a plugin (`auth.plugin` in spark.json) for
-  OAuth/magic-link flows — the plugin answers "who is this person?", the
-  framework still does sessions and cookies. Configuring `auth` also gives you
-  working **`/login`, `/signup` and `/logout` pages** with zero UI written —
-  drop a `pages/login.html` (etc.) to override them.
-- **Relations** — `<template each="c in post.comments">` declares a `comments`
-  table with a `post_id` foreign key and joins it onto the post. Nested data,
-  no SQL join in the template.
-- **Flash messages** — `flash="Saved"` on a form sets a one-shot message that
-  survives the redirect; render it with `{flash}` or the default `<spark-flash>`
-  toast. `{session}` and `{path}` are ambient in server-rendered template
-  expressions and server-only `<script>`s — **not** in a hydrating page's
-  client component script; there, read the user's id from a declared data
-  source (e.g. `me.id`), not `session`.
-- **List UI** — `<spark-pager for="posts"/>` and `<spark-search/>` are drop-in,
-  no-JS `?page`/`?sort`/`?q` controls over the list conventions below.
-- **Middleware** — `middleware.html` runs on every request (`req`, `res`,
-  `rateLimit`, `state` in scope; return `{ status, body }` to short-circuit).
-- **Uploads** — multipart bodies stream to `uploads/`; `:file.url` binds the
-  stored URL into your INSERT.
-- **Error pages** — a styled default for every status out of the box; override
-  with `pages/404.html` / `500.html` (any `<status>.html`), or one at the
+- Components: `<div import="/components/card" title="{post.title}">` is
+  rendered into the page on the server. Components only handle UI.
+- Auth: email and password sessions are built in (`POST /api/users?auth`
+  logs in, and passwords are hashed when saved). For OAuth or magic links,
+  use a plugin (`auth.plugin` in spark.json). The plugin works out who the
+  person is, and spark-ssr still handles sessions and cookies. Setting up
+  `auth` also gives you working `/login`, `/signup` and `/logout` pages.
+  Add `pages/login.html` (and so on) to replace them.
+- Relations: `<template each="c in post.comments">` declares a `comments`
+  table with a `post_id` foreign key and loads the comments with the post.
+  You get nested data without writing a join.
+- Flash messages: `flash="Saved"` on a form sets a message that shows once,
+  after the redirect. Show it with `{flash}` or the default `<spark-flash>`
+  toast. `{session}` and `{path}` are available in server-rendered template
+  expressions and in server-side `<script>`s, but not in the client script of
+  a hydrating page. There, get the user's id from a data source you declare
+  (for example `me.id`).
+- List controls: `<spark-pager for="posts"/>` and `<spark-search/>` add
+  `?page`, `?sort` and `?q` controls that work without JavaScript.
+- Middleware: `middleware.html` runs on every request with `req`, `res`,
+  `rateLimit` and `state` available. Return `{ status, body }` to answer
+  early.
+- Uploads: multipart bodies are streamed to `uploads/`, and `:file.url` puts
+  the saved file's URL into your INSERT.
+- Error pages: every status has a styled default. Replace it with
+  `pages/404.html`, `500.html` or any `<status>.html`, in `pages/` or the
   project root.
-- **Static assets** — `public/` plus co-located page assets, served as-is.
-  Project internals (spark.json, package.json, `*.db`, seeds, dotfiles) are
+- Static files: `public/` and files next to your pages are served as they
+  are. Project files (spark.json, package.json, `*.db`, seeds, dotfiles) are
   never served.
-- **Hydration** — interactive pages (any data source) ship fully-rendered HTML
-  plus a generated client component; `mount()` takes over with the same
-  spark-html runtime, and your page `<script>` rides along with the ambient
-  helpers above.
-- **Auth-table hygiene** — the auth table's auto CRUD never returns password
-  hashes, and GET/PATCH/DELETE are own-account only (admins read the full
-  table; anonymous GET is 401 — registered emails are never enumerable).
-  Public author data belongs in a named `SELECT` that picks its public
-  columns. Configuring `auth` registers the table (login/signup endpoints)
-  without any page declaring it; disable public signup in `middleware.html`
-  if the app is invite-only.
+- Hydration: interactive pages (with any data source) are sent as rendered
+  HTML plus a generated client component. `mount()` from spark-html takes
+  over, and your page `<script>` runs with the helpers above.
+- The auth table: its generated API never returns password hashes, and GET,
+  PATCH and DELETE only work on your own account (admins can read the whole
+  table; GET without a session is a 401, so nobody can list registered
+  emails). If authors need a public profile, select the public columns in a
+  named `SELECT`. Setting up `auth` registers the table (with login and
+  signup endpoints) even if no page uses it. If the app is invite-only,
+  turn off public signup in `middleware.html`.
 
-## Performance — fast by default, nothing to configure
+## Performance
 
-The request path allocates almost nothing:
+Nothing to configure. A request allocates very little:
 
-- **Precompiled templates.** Every page and component is parsed **once**
-  (mtime-invalidated) and compiled into a flat render program; a request is a
-  loop that emits strings. No DOM is built, no HTML is re-parsed, no
-  serializer runs per request. A 1,000-row table renders ~6× faster than the
-  0.6 renderer and RSS stays flat under load.
-- **Full-page response cache.** In production, anonymous GETs of pages whose
-  output is a pure function of `(path, query)` are served straight from
-  memory — auto-detected (no per-request `<script>`, no module sources, no
-  header/body-reading SQL; requests carrying a session or flash cookie always
-  bypass it) and invalidated by the same write hooks that power `live`.
-  `"responseCache"` in spark.json: a number overrides the 60 s TTL, `false`
-  disables. A public blog page serves at in-memory-string speed.
-- **Streaming.** Production list pages flush the `<head>` immediately and
-  stream rows as they render — first byte before the first row.
-- **Batched relations.** `each="c in post.comments"` over a 50-post list is
-  one `WHERE post_id IN (…)` query, not 50.
-- **Bounded caches.** Per-source `cache="…"` entries live in an LRU indexed
-  by table (writes invalidate exactly the affected keys); glob sources re-read
-  only files whose mtime moved; page/handler scripts compile once; column
-  metadata is cached per table.
+- Templates are compiled ahead of time. Each page and component is parsed
+  once (and again only when the file changes) into a flat render function. A
+  request runs a loop that writes strings. No DOM is built and no HTML is
+  parsed or serialized per request. A 1,000-row table renders about 6× faster
+  than the 0.6 renderer did, and memory stays flat under load.
+- Whole pages are cached. In production, a signed-out GET of a page whose
+  output depends only on the path and query is served from memory. spark-ssr
+  detects which pages qualify (no per-request `<script>`, no module sources,
+  no SQL that reads headers or the body; a request with a session or flash
+  cookie always skips the cache). The cache is cleared by the same writes
+  that drive `live`. In spark.json, `"responseCache"` set to a number changes
+  the 60-second lifetime, and `false` turns it off.
+- Large list pages stream. In production, the `<head>` is sent right away and
+  rows are sent as they render.
+- Relations are batched. `each="c in post.comments"` over 50 posts is one
+  `WHERE post_id IN (…)` query, not 50.
+- Caches have limits. `cache="…"` entries are kept in an LRU indexed by table,
+  so a write clears only the affected entries. Glob sources only read files
+  that changed, page and handler scripts are compiled once, and column
+  information is cached per table.
 
-`test/bench.js` measures all of it (p50/p99 latency + RSS) — run it around
-any render-path change.
+`test/bench.js` measures all of this (p50 and p99 latency, memory). Run it
+before and after any change to rendering.
 
 ## Security
 
-spark-ssr ships auth, sessions, SQL, uploads, and file serving — a security
-product with a framework attached. The audited posture lives in
-[`SECURITY.md`](SECURITY.md), and every item is pinned by a test in
-`test/security.js` that fails if the protection is removed:
+spark-ssr handles auth, sessions, SQL, uploads and file serving, so security
+matters as much as features here. The details are in
+[`SECURITY.md`](SECURITY.md), and each protection has a test in
+`test/security.js` that fails if it's removed:
 
-- **Sessions** — HMAC-signed, `HttpOnly; SameSite=Lax`, `timingSafeEqual`
-  verify; `Secure` added over HTTPS (trusted `X-Forwarded-Proto`). Production
-  refuses to start if `auth` is configured without `auth.secret`.
-- **No open redirect / header injection** — `_redirect` and `?next` must stay
-  on-origin (no `//host`, no CRLF).
-- **SQL** — all values parameterized; `?sort` is allowlisted against real
-  columns, never interpolated from input.
-- **Files** — no `..` traversal, and the static server never serves the
-  server-only trees (`node_modules/`, `jobs/`, `lib/`, `api/`, `dist/`).
-- **Uploads/DoS** — `maxBodyMb` cap (413 at the socket). **Login** —
-  per-IP rate limit (429).
+- Sessions are HMAC-signed, `HttpOnly; SameSite=Lax`, and checked with
+  `timingSafeEqual`. `Secure` is added over HTTPS (based on a trusted
+  `X-Forwarded-Proto`). In production, the server won't start if `auth` is
+  set up without `auth.secret`.
+- No open redirects or header injection: `_redirect` and `?next` must stay
+  on the same origin (no `//host`, no CRLF).
+- SQL: every value is a parameter. `?sort` is checked against the real
+  columns and never inserted from input.
+- Files: no `..` traversal, and the server never serves the server-only
+  folders (`node_modules/`, `jobs/`, `lib/`, `api/`, `dist/`).
+- Uploads and DoS: request bodies are limited by `maxBodyMb` (413). Login has
+  a per-IP rate limit (429).
 
-CSRF stance: `SameSite=Lax` (no token by default) — a documented decision, see
-`SECURITY.md`.
+CSRF: protection comes from `SameSite=Lax`, with no token by default. This is
+a deliberate choice, explained in `SECURITY.md`.
 
 ## Deploy
 

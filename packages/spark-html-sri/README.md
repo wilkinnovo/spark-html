@@ -1,9 +1,9 @@
-# ⚡ spark-html-sri
+# spark-html-sri
 
-Subresource Integrity for [spark-html](https://www.npmjs.com/package/spark-html)
-— auto-hash every built asset **and** verify URL-imported components at
-runtime. Same mental model as `<script integrity>`, applied to the whole
-app. Zero dependencies, zero bytes added to the spark-html core.
+Subresource Integrity for [spark-html](https://www.npmjs.com/package/spark-html).
+It hashes every file your build produces and checks components imported by
+URL before they run. It works like `<script integrity>`, but for the whole
+app. No dependencies, and it adds nothing to the spark-html runtime.
 
 ```js
 // src/main.js — before mount()/router()
@@ -25,19 +25,18 @@ export default { pipeline: [prerender(), sriPlugin()] };
 bun add spark-html-sri
 ```
 
-## What you get
+## What it does
 
-**Local files — fully automatic, zero config.** At build time the build
-step hashes every JS/CSS file and every component fragment (SHA-384 by
-default), stamps `integrity` + `crossorigin="anonymous"` onto the
-`<script>`/`<link>` tags (the browser enforces those natively), and bakes
-a path → hash manifest into each page. At runtime `sri()` verifies every
-component fetch against that manifest before spark-html boots it. A
-tampered file — a compromised host, a poisoned cache — is rejected with a
-clear console error instead of running.
+Local files need no config. At build time it hashes every JS and CSS file and
+every component file (SHA-384 by default), adds `integrity` and
+`crossorigin="anonymous"` to the `<script>` and `<link>` tags (the browser
+checks those itself), and writes a path-to-hash list into each page. At
+runtime, `sri()` checks every component it fetches against that list before
+spark-html runs it. If a file was changed, say by a compromised host or a bad
+cache, it's refused with a console error.
 
-**Remote URL imports** (`<div import="https://…">`) — **allow list + TOFU.**
-Only whitelisted origins can be imported at all:
+Remote imports (`<div import="https://…">`) use an allow list and trust on
+first use. Only origins on the list can be imported:
 
 ```js
 sri({
@@ -45,24 +44,23 @@ sri({
 });
 ```
 
-For allowed origins, integrity is verified via **trust on first use**: the
-first fetch stores the content hash (in `localStorage`), and every later
-load must hash the same. A CDN compromised *after* your first visit serves
-bytes that no longer match — the component is blocked before it runs.
-Import pinned URLs (`…@1.2.3/card.html`) so legitimate updates are new
-URLs; if you import a mutable URL and it changes on purpose, call
-`resetTofu()` (or bump the URL).
+For those origins, the first fetch stores the file's hash in `localStorage`
+and every later load has to match it. If a CDN is compromised after your first
+visit, the changed file doesn't match and is blocked before it runs. Import
+URLs with a pinned version (`…@1.2.3/card.html`) so real updates get new URLs.
+If you import a URL that can change and it changes on purpose, call
+`resetTofu()` or change the URL.
 
-**Your API calls are untouched.** Only same-origin paths present in the
-build manifest and cross-origin `.html` component imports are governed —
-every other fetch passes straight through.
+Your API calls aren't affected. It only checks same-origin paths that are in
+the build's hash list and `.html` components from other origins. Every other
+`fetch` goes through untouched.
 
 ## Dev vs production
 
-`enforce: 'auto'` (the default) **fails open on localhost** — violations
-warn in the console but nothing is blocked, so dev servers and HMR are
-never in your way — and **enforces everywhere else**. Set `enforce: true`
-or `false` to override.
+With `enforce: 'auto'` (the default), problems on localhost only produce a
+console warning and nothing is blocked, so the dev server and hot reload work
+normally. Everywhere else it blocks. Set `enforce: true` or `false` to choose
+yourself.
 
 ## Options
 
@@ -84,46 +82,23 @@ sriPlugin({ algorithm: 'sha384' }); // 'sha256' | 'sha384' | 'sha512'
 | Export | Meaning |
 |--------|---------|
 | `sri(options?)` | Install the fetch guard. Returns a restore function. |
-| `integrity(data, algo?)` | Compute an SRI string — `"sha384-…"`. |
+| `integrity(data, algo?)` | Compute an SRI string such as `"sha384-…"`. |
 | `verify(data, integrityString)` | Check data against an SRI string (space-separated list allowed). |
 | `resetTofu()` | Forget every remembered remote-component hash. |
 | `DEFAULT_ALLOW` | The default remote allow list. |
-| `spark-html-sri/bun` | Build step — hash, stamp, bake the manifest. |
+| `spark-html-sri/bun` | The build step: hashes files, adds the attributes, writes the hash list. |
 
-## Why not put this in the core?
+## Why isn't this in the runtime?
 
-The spark-html runtime has a frozen 15 kB budget. Verification lives here
-instead, as an opt-in wrapper around `fetch` — projects that don't use SRI
-pay zero bytes, and the core stays tiny.
+The spark-html runtime has a fixed size budget for 1.x. Checking lives in this
+package instead, as an optional wrapper around `fetch`. Projects that don't
+use it don't download it.
 
-## The Spark family
+## More packages
 
-Small, single-purpose packages that share one philosophy: no compiler, no
-virtual DOM, no build step required — built for humans who love hand-writing
-their web apps. Add only what you use.
-
-| Package | What it does |
-|---|---|
-| [`spark-html`](https://www.npmjs.com/package/spark-html) | The runtime — components, reactivity, stores, forms, scoped styles. ~14.6 kB gzip, 0 deps. |
-| [`spark-html-bun`](https://www.npmjs.com/package/spark-html-bun) | Dev server, bundler & preview on Bun — scoped HMR, no-build dev, post-build pipeline. |
-| [`spark-html-router`](https://www.npmjs.com/package/spark-html-router) | `<template route>` routing — nested routes/layouts, `route.query`, active links. |
-| [`spark-html-theme`](https://www.npmjs.com/package/spark-html-theme) | Dark/light/system theming in one line — persisted, no flash. |
-| [`spark-html-head`](https://www.npmjs.com/package/spark-html-head) | Reactive `<title>`/`<meta>` per route + a `head` store. |
-| [`spark-html-motion`](https://www.npmjs.com/package/spark-html-motion) | Enter/leave transitions on if/each blocks — `transition="fade|slide|scale"`. |
-| [`spark-html-devtools`](https://www.npmjs.com/package/spark-html-devtools) | In-page devtools — live stores, component tree, patch activity. |
-| [`spark-html-query`](https://www.npmjs.com/package/spark-html-query) | Declarative async data — a self-fetching store (`loading`/`error`/`data`/`refetch`). |
-| [`spark-html-persist`](https://www.npmjs.com/package/spark-html-persist) | Persist stores to localStorage/sessionStorage in one line. |
-| [`spark-html-websocket`](https://www.npmjs.com/package/spark-html-websocket) | A WebSocket as a reactive store — auto-reconnect, JSON, `send()`. |
-| [`spark-prerender`](https://www.npmjs.com/package/spark-prerender) | Build-time SEO prerender + sitemap/robots — no SSR server. |
-| [`spark-ssr`](https://www.npmjs.com/package/spark-ssr) | Full-stack SSR on Bun — the template is the backend: inferred DB, REST CRUD, auth, live updates. Precompiled + response-cached: fast by default. |
-| [`spark-html-image`](https://www.npmjs.com/package/spark-html-image) | Build-time image optimization — webp/avif + responsive `srcset`, zero config. |
-| [`spark-html-font`](https://www.npmjs.com/package/spark-html-font) | Font loading optimizer — preload + size-adjusted fallbacks, no FOUT. |
-| [`spark-html-manifest`](https://www.npmjs.com/package/spark-html-manifest) | PWA manifest + icons + head tags (and optional service worker) from one config. |
-| [`spark-html-offline`](https://www.npmjs.com/package/spark-html-offline) | Offline URL imports — a service worker that caches CDN components. |
-| [`spark-html-sri`](https://www.npmjs.com/package/spark-html-sri) | Subresource Integrity — hash + verify assets and remote components. |
-| [`create-spark-html-app`](https://www.npmjs.com/package/create-spark-html-app) | Scaffold a spark-html app in one command. |
-| [`prettier-plugin-spark`](https://www.npmjs.com/package/prettier-plugin-spark) | Prettier for components — formats `<script>`/`<style>`, markup stays byte-for-byte. |
-| [`spark-html-language-server`](https://www.npmjs.com/package/spark-html-language-server) | LSP — diagnostics, go-to-definition, prop autocomplete, hover docs. |
+This package is part of [Spark](https://github.com/wilkinnovo/spark-html).
+The other packages are listed in the
+[main README](https://github.com/wilkinnovo/spark-html#packages).
 
 ## License
 

@@ -1,11 +1,10 @@
 # Pinspire
 
-A Pinterest-style app — boards, pins, photo upload, likes, saves, comments,
-follows, search — built entirely on `spark-ssr` (SSR-with-database) and its
-companion packages. No framework outside the spark family, no manual DOM
-manipulation anywhere: every interactive bit is template directives
-(`bind:`, `onclick={}`, `each`, `if`, `await`) plus a page `<script>`'s own
-state, exactly the spark-ssr way.
+A Pinterest-style app with boards, pins, photo upload, likes, saves,
+comments, follows and search, built only with `spark-ssr` (with a database)
+and the other Spark packages. There's no other framework and no hand-written
+DOM code. Everything interactive is template directives (`bind:`,
+`onclick={}`, `each`, `if`, `await`) and a page `<script>`'s own state.
 
 ## Run it
 
@@ -15,8 +14,8 @@ cd examples/pinterest
 bun spark-ssr
 ```
 
-Then open `http://localhost:3000`. Seeded accounts (password for all:
-`password123`):
+Then open `http://localhost:3000`. Seeded accounts (the password for all of
+them is `password123`):
 
 | Email | Username |
 |---|---|
@@ -25,33 +24,32 @@ Then open `http://localhost:3000`. Seeded accounts (password for all:
 | kai@pinspire.dev | @kai |
 | mira@pinspire.dev | @mira |
 
-`bun spark-ssr db` shows the inferred schema; `bun spark-ssr build` produces
-a production build.
+`bun spark-ssr db` shows the schema spark-ssr inferred, and
+`bun spark-ssr build` makes a production build.
 
 ## What's here
 
-- **Auth** — signup/login/logout (`pages/login.html`, `pages/signup.html`),
-  extra profile fields (`name`, `username`, `bio`, `avatar`) inferred as real
-  columns straight from the signup form.
-- **Photo upload** — `pages/create.html`, a plain `<input type="file">` in a
-  multipart form; spark-ssr streams it to `uploads/` and hands the URL to
-  the same auto-CRUD write as any other field.
-- **Boards** — `pages/boards/new.html` (auto-CRUD), a default board created
-  for every new signup via `jobs/createDefaultBoard.js`
+- Auth: signup, login and logout (`pages/login.html`, `pages/signup.html`).
+  The extra profile fields (`name`, `username`, `bio`, `avatar`) become real
+  columns because they're in the signup form.
+- Photo upload: `pages/create.html` is a plain `<input type="file">` in a
+  multipart form. spark-ssr streams the file to `uploads/` and saves its URL
+  like any other field.
+- Boards: `pages/boards/new.html` uses the generated API, and every new user
+  gets a default board from `jobs/createDefaultBoard.js`
   (`<spark-ssr job="…" on="insert:users" />`).
-- **Home feed** — `pages/index.html`, a CSS-columns masonry grid, `?q=`
-  search across title/description, no `<script>` at all (a response-cache
-  candidate in production).
-- **Pin detail** — `pages/pin/[id].html`: like (toggle), save-to-board (with
-  inline "create a new board" — `api/save.html`), comments (auto-CRUD via
-  the ambient `api_create`), delete-your-own-pin. A missing pin 404s
-  automatically.
-- **Boards & profiles** — `pages/board/[id].html` (a board's own pins UNION
-  pins saved there from elsewhere), `pages/u/[username].html` (created
-  pins / boards tabs, follower/following counts, follow toggle via
-  `api/follow.html`).
+- Home feed: `pages/index.html` is a masonry grid made with CSS columns, with
+  `?q=` search over title and description. It has no `<script>`, so in
+  production it can be served from the response cache.
+- Pin page: `pages/pin/[id].html` has likes, saving to a board (with "create
+  a new board" right there, via `api/save.html`), comments (through
+  `api_create`) and deleting your own pin. A pin that doesn't exist returns
+  a 404.
+- Boards and profiles: `pages/board/[id].html` shows a board's own pins plus
+  pins saved to it from elsewhere (a `UNION`), and `pages/u/[username].html`
+  has tabs for created pins and boards, follower and following counts, and a
+  follow button (`api/follow.html`).
 
-See **`bugs.md`** for every bug and edge case found (and mostly fixed, in
-`spark-ssr`/`spark-html` themselves) while building this — several were
-real framework bugs, not app mistakes, verified with regression tests in
-each package's own suite.
+`bugs.md` lists the bugs and edge cases found while building this. Several
+were real bugs in `spark-ssr` and `spark-html`, and most were fixed there,
+with regression tests in each package.

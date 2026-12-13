@@ -1,16 +1,16 @@
-# ⚡ spark-prerender
+# spark-prerender
 
-A friendly **SEO interface for [spark-html](https://www.npmjs.com/package/spark-html)** — make a client-rendered Spark site indexable by crawlers with **no rewrite, no SSR server, and no app-code changes**.
+Makes a client-rendered [spark-html](https://www.npmjs.com/package/spark-html) site readable by search engines, without rewriting it, running an SSR server or changing your app code.
 
-It is a build-time CLI. Point it at your entry HTML and it writes back fully-rendered, crawler-ready HTML: `{interpolations}` resolved, `each`/`if` and nested imports rendered, component `<style>` scoped and inlined, and page metadata injected into `<head>`.
+It's a command you run at build time. Give it your entry HTML and it writes back the fully rendered page: `{interpolations}` filled in, `each`, `if` and nested imports rendered, component `<style>` scoped and inlined, and page metadata added to `<head>`.
 
-## The one idea
+## How it works
 
-This is **not a second renderer**. The Spark runtime is DOM-agnostic, so prerendering just:
+It doesn't have its own renderer. The Spark runtime doesn't depend on the browser's DOM, so prerendering:
 
-> sets up a server DOM (linkedom) + the few globals the runtime expects → runs the **real** `mount()` → lets the component tree settle → serializes `document`.
+> sets up a server-side DOM (linkedom) and the few globals the runtime needs, runs the real `mount()`, waits for the components to finish, and serializes `document`.
 
-One renderer, one source of truth, **zero client/prerender drift**.
+Because it's the same renderer, the prerendered page and the page in the browser can't disagree.
 
 ## Install
 
@@ -35,9 +35,9 @@ spark build
 bunx spark-prerender dist/index.html dist/docs.html
 ```
 
-### spark-html-bun pipeline step (auto on build)
+### As a spark-html-bun pipeline step
 
-Or let it run automatically as part of `spark build`:
+Or let `spark build` run it for you:
 
 ```js
 // spark.config.js
@@ -50,25 +50,24 @@ export default {
 };
 ```
 
-It runs after the build, rewriting each page in place. A page that fails is
-logged and skipped — the build still succeeds with the client-rendered HTML,
-so it never breaks your build.
+It runs after the build and rewrites each page in place. If a page fails, it's
+logged and skipped, and the build still succeeds with the client-rendered
+HTML.
 
-For a routed entry, `_redirects` is written into the build output dir (Netlify
-reads it from the deployed output), but `vercel.json` is written to the
-**project root** — Vercel reads its config from the repo root, not the build
-output, so a copy under `dist/` would be silently ignored.
+For an app with routes, `_redirects` is written to the build output (Netlify
+reads it from there), but `vercel.json` is written to the project root, because
+Vercel reads its config from the repo root and would ignore a copy in `dist/`.
 
-A routed entry also emits **`404.html`** automatically — GitHub Pages (and
-most static hosts) serve it for unknown paths, so no manual generate-404 build
-step is needed. It renders the app's `route="*"` catch-all (or the router's
-built-in default 404 when none is declared). A `404.html` you ship yourself
-(e.g. from `public/`) or a declared `/404` route always wins — the generated
-one is skipped.
+An app with routes also gets a `404.html`, which GitHub Pages and most static
+hosts serve for unknown paths. It renders the app's `route="*"` catch-all, or
+the router's default 404 page if there isn't one. If you ship your own
+`404.html` (for example from `public/`) or declare a `/404` route, yours is
+used and none is generated.
 
-### sitemap.xml + robots.txt
+### sitemap.xml and robots.txt
 
-Routed entries also generate the SEO files nobody should hand-maintain:
+Apps with routes also get these two files, which nobody should have to keep
+up to date by hand:
 
 ```js
 prerender({
@@ -77,15 +76,16 @@ prerender({
 });
 ```
 
-- **`robots.txt`** is emitted with zero config (`Allow: /`); with `site` set it
-  also references the sitemap.
-- **`sitemap.xml`** (requires `site` — the spec wants absolute URLs) lists every
-  concrete route; `extraRoutes` adds data-driven URLs (CMS slugs etc.).
-- Mark a route **`<template route="/admin" noindex>`**: it's excluded from the
-  sitemap, `Disallow`ed in robots.txt, and its prerendered page gets a
-  `<meta name="robots" content="noindex">`.
-- Your own `sitemap.xml` / `robots.txt` (e.g. from `public/`) are never
-  overwritten. The CLI takes `--site <url>` for the same behavior.
+- `robots.txt` is written with no config (`Allow: /`). If `site` is set, it
+  also points to the sitemap.
+- `sitemap.xml` needs `site`, because sitemaps use absolute URLs. It lists
+  every fixed route, and `extraRoutes` adds URLs that come from data (CMS
+  slugs and so on).
+- A route marked `<template route="/admin" noindex>` is left out of the
+  sitemap, listed under `Disallow` in robots.txt, and its prerendered page
+  gets `<meta name="robots" content="noindex">`.
+- Your own `sitemap.xml` or `robots.txt` (for example from `public/`) is
+  never overwritten. The CLI's `--site <url>` does the same as the option.
 
 ### Options
 
@@ -104,10 +104,10 @@ import { prerender } from 'spark-prerender';
 const html = await prerender('dist/index.html', { root: 'dist' });
 ```
 
-## Metadata — no special API
+## Metadata
 
-The prerenderer reads designated variables off each component's scope (first
-defined wins, in DOM order) and writes them into `<head>`:
+It reads a few specially named variables from each component's scope (the
+first one defined wins, in DOM order) and writes them into `<head>`:
 
 ```html
 <script>
@@ -116,25 +116,27 @@ defined wins, in DOM order) and writes them into `<head>`:
 </script>
 ```
 
-→ a static `<title>` and `<meta name="description">`. Defaults also cover
-`ogTitle` / `ogDescription` / `ogImage` (→ `<meta property="og:…">`). Pass your
-own `meta` mapping to `prerender()` to customize. If no component declares a
-var, the entry HTML's existing `<head>` is left as-is.
+This gives you a static `<title>` and `<meta name="description">`.
+`ogTitle`, `ogDescription` and `ogImage` work too and become
+`<meta property="og:…">`. Pass your own `meta` mapping to `prerender()` to
+change the names. If no component declares any of them, the entry's
+`<head>` is left as it is.
 
-## `onMount` never runs at build time
+## `onMount` doesn't run at build time
 
-`onMount` is live-only lifecycle (WebSockets, timers, DOM measurements) — the
-prerender skips it entirely, and the browser runs it normally when the page
-mounts. Components need **no** `typeof __SPARK_PRERENDER__ !== 'undefined'`
-guard: async setup that would crash or hang in Node simply doesn't run, and
-the component's loading/skeleton state is what gets baked. For content that
-should land in the static HTML, use `load()` (below) or `<template await>`.
+`onMount` is for things that only make sense in a live page (WebSockets,
+timers, measuring the DOM), so prerendering skips it and the browser runs it
+as usual. You don't need a `typeof __SPARK_PRERENDER__ !== 'undefined'`
+check: setup code that would crash or hang on the server just doesn't run,
+and the component's loading state is what ends up in the HTML. For content
+that should be in the static HTML, use `load()` (below) or
+`<template await>`.
 
-## Dynamic data — the `load()` hook
+## Data from an API: `load()`
 
-For content that comes from an API, declare an async `load()` in the component
-script. The prerenderer calls it, **awaits** it, then re-renders — so the data
-lands in the static HTML. No `onMount`, no special import:
+If a component gets its content from an API, give it an async `load()`
+function. The prerenderer calls it, waits for it and renders again, so the
+data ends up in the static HTML. You don't need `onMount` or any import:
 
 ```html
 <ul><template each="p in photos"><li>{p.title}</li></template></ul>
@@ -148,9 +150,9 @@ lands in the static HTML. No `onMount`, no special import:
 </script>
 ```
 
-`fetch` calls to **components** (relative `*.html`) are read from disk;
-everything else (your data) is delegated to `options.fetch` if you pass one
-(point it at fixtures or a local API), otherwise the real global `fetch`:
+Requests for components (relative `*.html` URLs) are read from disk.
+Everything else (your data) goes to `options.fetch` if you pass one (point it
+at fixtures or a local API), and otherwise to the real `fetch`:
 
 ```js
 await prerender('dist/index.html', {
@@ -158,14 +160,14 @@ await prerender('dist/index.html', {
 });
 ```
 
-`load()` runs only at build time and only if declared — components without it
-do zero extra work, and the client still re-runs it normally in the browser.
+`load()` only runs at build time, and only in components that define it. The
+browser still runs it as usual.
 
 ## Routes (spark-html-router)
 
 If your entry uses [`spark-html-router`](https://www.npmjs.com/package/spark-html-router)
-(`<template route>` blocks), prerendering **expands automatically** to one
-fully-rendered HTML file per route — no extra config:
+(`<template route>` blocks), you get one rendered HTML file per route without
+extra config:
 
 ```bash
 spark-prerender dist/index.html
@@ -175,72 +177,52 @@ spark-prerender dist/index.html
 #     --vercel-root <dir>.
 ```
 
-Each route's content is baked in with an adoptable `data-spark-route` marker,
-so the client router **adopts** it in place — crawlers get real content per
-URL, users get no flash. The pipeline step does the same on `spark build`.
-Programmatic helpers: `routesOf(html)`, `routeToFile(route)`,
+Each route's content is marked with `data-spark-route`, so the router in the
+browser takes it over in place. Search engines get real content for every
+URL, and users don't see a flash. The pipeline step does the same during
+`spark build`. Helper functions: `routesOf(html)`, `routeToFile(route)`,
 `redirectsFor(routes)`, `vercelConfigFor(routes)`.
 
-## Scope
+## What it covers
 
-What it captures: a component's **initial scope** (interpolations, `each`/`if`,
-nested imports, scoped styles, metadata vars) **plus** async data via `load()`
-above. This covers marketing, docs, landing pages, and data-backed content.
+It renders each component's initial state (interpolations, `each` and `if`,
+nested imports, scoped styles, metadata variables) plus data loaded with
+`load()`. That's enough for marketing pages, docs, landing pages and content
+that comes from data.
 
-**Browser-only globals are stubbed** (`matchMedia`, `localStorage`,
-`sessionStorage`, `IntersectionObserver`, `ResizeObserver`, `requestIdleCallback`,
-`scrollTo`) so components that touch them at script top level prerender instead
-of throwing. Disable with `stubBrowserGlobals: false`, or extend/override with
-`stubs: { … }`.
+Browser-only globals (`matchMedia`, `localStorage`, `sessionStorage`,
+`IntersectionObserver`, `ResizeObserver`, `requestIdleCallback`, `scrollTo`)
+are replaced with stand-ins, so components that use them at the top of their
+script don't throw. Turn this off with `stubBrowserGlobals: false`, or add
+and replace stand-ins with `stubs: { … }`.
 
-Honest limitations:
+Things to know:
 
-- **The entry's own `<script type="module">` IS executed** (as of 1.0): a
-  bootstrap `main.js` doing `store(…); mount()` runs before prerendering, so
-  stores it creates are present in the prerendered HTML, and each page in a
-  batch gets its own isolated runtime instance (no cross-page store leakage).
-  The prerenderer still calls `mount()` afterward — safe and idempotent.
-- **Hydration is supported.** Prerendered HTML carries `import` paths and props
-  as attributes (`makeHydratable()`). A string prop that looks like a number,
-  boolean or `null` is written JSON-quoted, so it hydrates as the same string
-  (as of 1.0.1 — `"02134"` used to come back as the number `2134`). On the client, `mount()` adopts the
-  prerendered DOM in place — it boots each component while detached and swaps
-  atomically, so the user never sees a blank or raw braces. The router also
-  adopts prerendered route outlets without flashing.
-- `spark-ignore` regions (e.g. `<pre>` code samples) are left literal, exactly
+- The entry's own `<script type="module">` runs (since 1.0). A `main.js`
+  that does `store(…); mount()` runs before prerendering, so its stores are
+  in the prerendered HTML. Each page gets its own copy of the runtime, so
+  stores don't leak between pages. The prerenderer still calls `mount()`
+  afterwards, which is safe.
+- The output can be hydrated. Prerendered HTML keeps the `import` paths and
+  props as attributes (`makeHydratable()`). A string prop that looks like a
+  number, a boolean or `null` is written as a JSON string so it comes back as
+  the same string (since 1.0.1; before that, `"02134"` came back as the
+  number `2134`). In the browser, `mount()` takes over the prerendered DOM:
+  it builds each component off-screen and swaps it in at once, so the user
+  never sees a blank page or raw braces. The router takes over prerendered
+  routes the same way.
+- `spark-ignore` regions (such as `<pre>` code samples) are left as written,
   as in the browser.
 
 ## Notes
 
-- Only dependency is **linkedom** (server DOM); it lives in this package, so the
-  `spark-html` runtime stays 0-dependency.
-- Requires a real `bun`/`node` install (the build-time CLI path, not the zero-tooling CDN path).
+- Its only dependency is linkedom (the server-side DOM). It's a dependency
+  of this package, not of `spark-html`, which has none.
+- It needs `bun` or `node` installed, since it runs at build time. (The
+  CDN-only setup doesn't use it.)
 
-## The Spark family
+## More packages
 
-Small, single-purpose packages that share one philosophy: no compiler, no
-virtual DOM, no build step required — built for humans who love hand-writing
-their web apps. Add only what you use.
-
-| Package | What it does |
-|---|---|
-| [`spark-html`](https://www.npmjs.com/package/spark-html) | The runtime — components, reactivity, stores, forms, scoped styles. ~14.6 kB gzip, 0 deps. |
-| [`spark-html-bun`](https://www.npmjs.com/package/spark-html-bun) | Dev server, bundler & preview on Bun — scoped HMR, no-build dev, post-build pipeline. |
-| [`spark-html-router`](https://www.npmjs.com/package/spark-html-router) | `<template route>` routing — nested routes/layouts, `route.query`, active links. |
-| [`spark-html-theme`](https://www.npmjs.com/package/spark-html-theme) | Dark/light/system theming in one line — persisted, no flash. |
-| [`spark-html-head`](https://www.npmjs.com/package/spark-html-head) | Reactive `<title>`/`<meta>` per route + a `head` store. |
-| [`spark-html-motion`](https://www.npmjs.com/package/spark-html-motion) | Enter/leave transitions on if/each blocks — `transition="fade|slide|scale"`. |
-| [`spark-html-devtools`](https://www.npmjs.com/package/spark-html-devtools) | In-page devtools — live stores, component tree, patch activity. |
-| [`spark-html-query`](https://www.npmjs.com/package/spark-html-query) | Declarative async data — a self-fetching store (`loading`/`error`/`data`/`refetch`). |
-| [`spark-html-persist`](https://www.npmjs.com/package/spark-html-persist) | Persist stores to localStorage/sessionStorage in one line. |
-| [`spark-html-websocket`](https://www.npmjs.com/package/spark-html-websocket) | A WebSocket as a reactive store — auto-reconnect, JSON, `send()`. |
-| [`spark-prerender`](https://www.npmjs.com/package/spark-prerender) | Build-time SEO prerender + sitemap/robots — no SSR server. |
-| [`spark-ssr`](https://www.npmjs.com/package/spark-ssr) | Full-stack SSR on Bun — the template is the backend: inferred DB, REST CRUD, auth, live updates. Precompiled + response-cached: fast by default. |
-| [`spark-html-image`](https://www.npmjs.com/package/spark-html-image) | Build-time image optimization — webp/avif + responsive `srcset`, zero config. |
-| [`spark-html-font`](https://www.npmjs.com/package/spark-html-font) | Font loading optimizer — preload + size-adjusted fallbacks, no FOUT. |
-| [`spark-html-manifest`](https://www.npmjs.com/package/spark-html-manifest) | PWA manifest + icons + head tags (and optional service worker) from one config. |
-| [`spark-html-offline`](https://www.npmjs.com/package/spark-html-offline) | Offline URL imports — a service worker that caches CDN components. |
-| [`spark-html-sri`](https://www.npmjs.com/package/spark-html-sri) | Subresource Integrity — hash + verify assets and remote components. |
-| [`create-spark-html-app`](https://www.npmjs.com/package/create-spark-html-app) | Scaffold a spark-html app in one command. |
-| [`prettier-plugin-spark`](https://www.npmjs.com/package/prettier-plugin-spark) | Prettier for components — formats `<script>`/`<style>`, markup stays byte-for-byte. |
-| [`spark-html-language-server`](https://www.npmjs.com/package/spark-html-language-server) | LSP — diagnostics, go-to-definition, prop autocomplete, hover docs. |
+This package is part of [Spark](https://github.com/wilkinnovo/spark-html).
+The other packages are listed in the
+[main README](https://github.com/wilkinnovo/spark-html#packages).

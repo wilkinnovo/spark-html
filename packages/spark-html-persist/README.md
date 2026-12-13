@@ -1,8 +1,8 @@
-# ⚡ spark-html-persist
+# spark-html-persist
 
-Persist a [spark-html](https://www.npmjs.com/package/spark-html) store across
-reloads — **one line**. Hydrates from storage on boot, saves on every change.
-Built on `store()` + `subscribe()`, one dependency.
+Saves a [spark-html](https://www.npmjs.com/package/spark-html) store to
+storage and restores it when the page loads. It's built on `store()` and
+`subscribe()` and depends only on spark-html.
 
 ```js
 import { persist } from 'spark-html-persist';
@@ -17,7 +17,7 @@ persist('settings', { theme: 'dark', fontSize: 14 });
 <button onclick="{s.theme = s.theme === 'dark' ? 'light' : 'dark'}">{s.theme}</button>
 ```
 
-Change `s.theme`, reload the page — it's still there.
+Change `s.theme` and reload the page. The value is still there.
 
 ## Install
 
@@ -31,16 +31,16 @@ bun add spark-html-persist
 persist(name, initial?, options?)
 ```
 
-Returns the same store as `store(name)` — `useStore(name)` reads it everywhere.
-Saved values layer **on top of** `initial`, so adding a new default key works
-even for users with an older saved blob.
+It returns the same store as `store(name)`, so `useStore(name)` works
+anywhere. Saved values are applied on top of `initial`, which means a default
+key you add later still shows up for people who have older saved data.
 
 | Option | Default | Meaning |
 |--------|---------|---------|
 | `key` | `spark:<name>` | Storage key. |
-| `storage` | `localStorage` | Any `Storage` — pass `sessionStorage` for per-tab state. |
+| `storage` | `localStorage` | Any `Storage`. Pass `sessionStorage` to keep state per tab. |
 | `include` | all keys | Persist only these keys. |
-| `exclude` | — | Persist everything except these keys. |
+| `exclude` | none | Persist everything except these keys. |
 
 ```js
 persist('user', { name: '', token: '', draft: '' }, {
@@ -49,34 +49,11 @@ persist('user', { name: '', token: '', draft: '' }, {
 });
 ```
 
-Writes are coalesced to one `setItem` per tick, and storage errors (quota,
-private mode, corrupt JSON) fall back silently to the defaults — never throws.
+Writes are batched into one `setItem` per tick. If storage fails (quota full,
+private mode, broken JSON), it falls back to the defaults. It never throws.
 
-## The Spark family
+## More packages
 
-Small, single-purpose packages that share one philosophy: no compiler, no
-virtual DOM, no build step required — built for humans who love hand-writing
-their web apps. Add only what you use.
-
-| Package | What it does |
-|---|---|
-| [`spark-html`](https://www.npmjs.com/package/spark-html) | The runtime — components, reactivity, stores, forms, scoped styles. ~14.6 kB gzip, 0 deps. |
-| [`spark-html-bun`](https://www.npmjs.com/package/spark-html-bun) | Dev server, bundler & preview on Bun — scoped HMR, no-build dev, post-build pipeline. |
-| [`spark-html-router`](https://www.npmjs.com/package/spark-html-router) | `<template route>` routing — nested routes/layouts, `route.query`, active links. |
-| [`spark-html-theme`](https://www.npmjs.com/package/spark-html-theme) | Dark/light/system theming in one line — persisted, no flash. |
-| [`spark-html-head`](https://www.npmjs.com/package/spark-html-head) | Reactive `<title>`/`<meta>` per route + a `head` store. |
-| [`spark-html-motion`](https://www.npmjs.com/package/spark-html-motion) | Enter/leave transitions on if/each blocks — `transition="fade|slide|scale"`. |
-| [`spark-html-devtools`](https://www.npmjs.com/package/spark-html-devtools) | In-page devtools — live stores, component tree, patch activity. |
-| [`spark-html-query`](https://www.npmjs.com/package/spark-html-query) | Declarative async data — a self-fetching store (`loading`/`error`/`data`/`refetch`). |
-| [`spark-html-persist`](https://www.npmjs.com/package/spark-html-persist) | Persist stores to localStorage/sessionStorage in one line. |
-| [`spark-html-websocket`](https://www.npmjs.com/package/spark-html-websocket) | A WebSocket as a reactive store — auto-reconnect, JSON, `send()`. |
-| [`spark-prerender`](https://www.npmjs.com/package/spark-prerender) | Build-time SEO prerender + sitemap/robots — no SSR server. |
-| [`spark-ssr`](https://www.npmjs.com/package/spark-ssr) | Full-stack SSR on Bun — the template is the backend: inferred DB, REST CRUD, auth, live updates. Precompiled + response-cached: fast by default. |
-| [`spark-html-image`](https://www.npmjs.com/package/spark-html-image) | Build-time image optimization — webp/avif + responsive `srcset`, zero config. |
-| [`spark-html-font`](https://www.npmjs.com/package/spark-html-font) | Font loading optimizer — preload + size-adjusted fallbacks, no FOUT. |
-| [`spark-html-manifest`](https://www.npmjs.com/package/spark-html-manifest) | PWA manifest + icons + head tags (and optional service worker) from one config. |
-| [`spark-html-offline`](https://www.npmjs.com/package/spark-html-offline) | Offline URL imports — a service worker that caches CDN components. |
-| [`spark-html-sri`](https://www.npmjs.com/package/spark-html-sri) | Subresource Integrity — hash + verify assets and remote components. |
-| [`create-spark-html-app`](https://www.npmjs.com/package/create-spark-html-app) | Scaffold a spark-html app in one command. |
-| [`prettier-plugin-spark`](https://www.npmjs.com/package/prettier-plugin-spark) | Prettier for components — formats `<script>`/`<style>`, markup stays byte-for-byte. |
-| [`spark-html-language-server`](https://www.npmjs.com/package/spark-html-language-server) | LSP — diagnostics, go-to-definition, prop autocomplete, hover docs. |
+This package is part of [Spark](https://github.com/wilkinnovo/spark-html).
+The other packages are listed in the
+[main README](https://github.com/wilkinnovo/spark-html#packages).

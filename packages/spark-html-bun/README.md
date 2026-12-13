@@ -1,8 +1,9 @@
-# ⚡ spark-html-bun
+# spark-html-bun
 
-Dev server, bundler, and preview server for [spark-html](https://www.npmjs.com/package/spark-html)
-apps — built **entirely on [Bun](https://bun.sh)**, zero dependencies. It's what
-replaces the old Vite setup: `spark dev` / `spark build` / `spark preview`.
+The dev server, bundler and preview server for
+[spark-html](https://www.npmjs.com/package/spark-html) apps. It runs on
+[Bun](https://bun.sh) and has no dependencies. The commands are `spark dev`,
+`spark build` and `spark preview`. (It replaced the old Vite setup.)
 
 ```jsonc
 // package.json
@@ -22,30 +23,31 @@ bun dev
 
 ## What each command does
 
-- **`spark dev`** — `Bun.serve` over your project root + `public/`. Component
-  fragments (`components/*.html`) are served **raw** with `no-cache`, never
-  rewritten. Bare imports resolve through an injected `<script type="importmap">`
-  (built from your `package.json`), so the browser runs your ES modules directly
-  — **no bundling in dev**. Scoped component HMR rides a plain WebSocket
-  (`/__spark_hmr`) + `fs.watch`: edit a component and only its instances
-  re-mount — fresh markup **and** fresh scoped CSS — sibling state preserved
-  (slotted / loop-managed hosts full-reload, always correct; components not on
-  the current page are a no-op — the next mount fetches them fresh). Editing a
-  `.css` file swaps the matching `<link>` in place with no reload; editing page
-  HTML or a JS module reloads. Editor save patterns (temp file + rename) are
-  debounced into a single update.
-- **`spark build`** — empties `dist/`, copies `public/` verbatim (components ship
-  as authored), bundles the HTML entry's scripts/styles with `Bun.build`
-  (hashed under `assets/`, `base` honored), then runs the **pipeline** in order.
-- **`spark preview`** — static server over `dist/` with the same rewrites the
-  deploy targets apply: exact file → `path + '.html'` (the `_redirects`
-  convention `spark-prerender` emits) → `404.html`.
+- `spark dev` serves your project root and `public/` with `Bun.serve`.
+  Component files (`components/*.html`) are served as they are, with
+  `no-cache`. Bare imports resolve through an import map built from your
+  `package.json`, so the browser runs your modules directly and nothing is
+  bundled in dev. Hot reload works per component over a WebSocket
+  (`/__spark_hmr`) and `fs.watch`: when you edit a component, only its
+  instances re-mount with the new markup and CSS, and other components keep
+  their state. (Components inside slots or loops reload the page instead, and
+  components that aren't on the current page are fetched fresh next time.)
+  Editing a `.css` file swaps its `<link>` without a reload. Editing page HTML
+  or a JS module reloads the page. Editors that save through a temp file and
+  rename trigger only one update.
+- `spark build` empties `dist/`, copies `public/` as is (components ship the
+  way you wrote them), bundles the scripts and styles of the HTML entry with
+  `Bun.build` (hashed, under `assets/`, respecting `base`), then runs the
+  pipeline steps in order.
+- `spark preview` serves `dist/` with the same rewrites your host would use:
+  the exact file, then `path + '.html'` (the `_redirects` rule
+  `spark-prerender` writes), then `404.html`.
 
 CLI flags: `--port N`, `--base /repo/`, `--out-dir dir`, `--strict-port`.
 
 ## Configuration
 
-Everything has a default — `spark.config.js` is optional:
+Every setting has a default, so `spark.config.js` is optional:
 
 ```js
 // spark.config.js
@@ -62,26 +64,27 @@ export default {
 };
 ```
 
-The **pipeline** is an explicit, ordered array of build steps — each companion
-package ships one at `pkg/bun`:
+The pipeline is a list of build steps that run in order. Each add-on package
+provides its step at `pkg/bun`:
 
 | Step | Package |
 |------|---------|
-| `prerender()` | `spark-prerender/bun` — SEO prerender + sitemap/robots/redirects |
-| `image()` | `spark-html-image/bun` — webp/avif + responsive `srcset` |
-| `font()` | `spark-html-font/bun` — preload + size-adjusted fallbacks |
-| `manifest()` | `spark-html-manifest/bun` — PWA manifest + icons + worker |
-| `offline()` | `spark-html-offline/bun` — offline service worker |
-| `sri()` | `spark-html-sri/bun` — hash + stamp integrity (run **last**) |
+| `prerender()` | `spark-prerender/bun`: prerendered pages, sitemap, robots.txt, redirects |
+| `image()` | `spark-html-image/bun`: webp/avif and responsive `srcset` |
+| `font()` | `spark-html-font/bun`: font preloads and fallbacks |
+| `manifest()` | `spark-html-manifest/bun`: PWA manifest, icons and worker |
+| `offline()` | `spark-html-offline/bun`: offline service worker |
+| `sri()` | `spark-html-sri/bun`: integrity hashes (put it last) |
 
-Order matters: `prerender()` first (it writes one HTML file per route), then the
-steps that rewrite those pages; `sri()` last so it hashes the final bytes.
+Order matters. Put `prerender()` first, since it writes one HTML file per
+route, then the steps that change those pages, and `sri()` last so it hashes
+the final files.
 
 ## `import.meta.env`
 
-Vite-compatible `BASE_URL` / `DEV` / `PROD` / `MODE` are available in your app
-source — substituted at serve time in dev, and via `Bun.build`'s `define` in the
-build. No bundler config needed.
+`BASE_URL`, `DEV`, `PROD` and `MODE` work as in Vite. In dev they're filled
+in when the file is served, and in the build through `Bun.build`'s `define`.
+No config needed.
 
 ## Programmatic API
 
@@ -94,9 +97,9 @@ await build({ base: '/repo/' });            // returns { outDir }
 
 ## Requirements
 
-Bun ≥ 1.2. Spark itself has no hard dependency on this package — any static file
-server works — but `spark-html-bun` gives you scoped HMR, no-build dev, and the
-whole build pipeline in one tool.
+Bun 1.2 or newer. Spark doesn't require this package, and any static file
+server works, but this one gives you per-component hot reload, dev without
+bundling and the build pipeline in one tool.
 
 ## License
 

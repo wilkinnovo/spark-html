@@ -1,7 +1,7 @@
-# Spark — no build, no install
+# Spark without a build or install
 
-The whole point of Spark: **the `.html` you write is what runs.** No install, no
-bundler, no compiler. This example is three static files:
+This example is three static files. Nothing is installed, bundled or
+compiled:
 
 ```
 index.html              ← import map → Spark from a CDN, then mount()
@@ -9,7 +9,7 @@ components/counter.html  ← a single-file reactive component
 components/hello.html    ← another, with a prop
 ```
 
-`index.html` pulls Spark straight from a CDN with an import map:
+`index.html` loads Spark from a CDN with an import map:
 
 ```html
 <script type="importmap">
@@ -23,14 +23,15 @@ components/hello.html    ← another, with a prop
 
 ## Run it
 
-Components are fetched over HTTP, so serve the folder with any static server
-(opening the file with `file://` won't work — browsers block `fetch` there):
+Components are fetched over HTTP, so serve the folder with any static server.
+Opening the file with `file://` won't work, because browsers block `fetch`
+there:
 
 ```bash
 bunx serve            # or: python3 -m http.server
 ```
 
-Then open the printed URL. Edit a component and refresh — no build step in sight.
+Open the URL it prints. Edit a component and refresh.
 
-> Components are just files at a URL, so you can even import one from anywhere:
+> Components are files at a URL, so you can import one from anywhere:
 > `<div import="https://cdn.jsdelivr.net/gh/you/repo/card.html"></div>`.

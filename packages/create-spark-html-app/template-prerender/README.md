@@ -1,15 +1,15 @@
-# ⚡ Spark App
+# Spark App
 
-A starter built with [spark-html](https://github.com/wilkinnovo/spark-html) — single-file
-HTML components with built-in reactivity. No compiler, no virtual DOM, no build step.
+A starter app made with [spark-html](https://github.com/wilkinnovo/spark-html).
+Components are plain `.html` files. There's no compiler and no virtual DOM.
 
-The scaffold is a **multi-page SPA** with client-side routing, live demos, and a
-shared design system — edit any component and save to see it update instantly.
-Depending on the options you picked at scaffold time it also wires up
-`spark-html-theme` (dark/light), `spark-html-image` (build-time webp/avif),
-`spark-html-sri` (integrity checks), and `spark-html-manifest` (PWA manifest +
-icons + offline app shell). `spark-html-head`, `spark-html-persist`,
-`spark-prerender`, and `spark-html-devtools` are always included.
+It has several pages with client-side routing, a few demos and shared
+styles. Edit any component and save, and the page updates. Depending on what
+you picked when you created it, it also uses `spark-html-theme` (dark and
+light), `spark-html-image` (webp and avif at build time), `spark-html-sri`
+(integrity checks) and `spark-html-manifest` (PWA manifest, icons and an
+offline shell). `spark-html-head`, `spark-html-persist`, `spark-prerender`
+and `spark-html-devtools` are always included.
 
 ## Develop
 
@@ -18,59 +18,57 @@ bun install
 bun run dev          # dev server with HMR
 ```
 
-In dev mode, `spark-html-devtools` adds a debugging overlay — inspect
-component state, stores, and the mounted tree live.
+In dev, `spark-html-devtools` adds a panel where you can look at component
+state, stores and the component tree.
 
-## Build (SEO-ready)
+## Build
 
 ```bash
 bun run build     # static output → dist/, serve anywhere
 bun run preview   # preview the production build locally
 ```
 
-`bun run build` is **SEO-friendly out of the box**: the `spark-prerender`
-pipeline step runs your app at build time and writes fully-rendered HTML into
-`dist/` — so crawlers and AI tools read real content (headings, text, links),
-not empty placeholders. The browser still hydrates over it for full
-interactivity.
+`bun run build` uses `spark-prerender` to run your app at build time and
+write the rendered HTML into `dist/`. Search engines and other tools see the
+real headings, text and links instead of empty placeholders, and the page
+becomes interactive once the browser loads it.
 
-Per-route `<title>` and `<meta>` tags are set reactively via
-`spark-html-head` in `src/main.js` — no per-component boilerplate.
+The `<title>` and `<meta>` tags for each route are set with `spark-html-head`
+in `src/main.js`.
 
-Don't need SEO? Remove the `prerender(...)` step from `spark.config.js`.
+If you don't need this, remove the `prerender(...)` step from
+`spark.config.js`.
 
 ## Architecture
 
-Client routing is set up in `src/main.js` — `router()` (from
-`spark-html-router`) replaces `mount()` and discovers your routes from
-`<template route>` blocks in `index.html`. Per-route `<title>` and `<meta>`
-are handled by `head()` (from `spark-html-head`), and `spark-html-devtools`
-provides a live debugging overlay in dev mode.
+Routing is set up in `src/main.js`. `router()` from `spark-html-router` is
+used instead of `mount()` and finds your routes in the `<template route>`
+blocks in `index.html`. `head()` from `spark-html-head` sets the title and
+meta tags per route, and `spark-html-devtools` adds its panel in dev.
 
-Each route is just an HTML file in `public/components/`.
+Each route is an HTML file in `public/components/`.
 
-## What's inside
+## What's in it
 
-The scaffold's components in `public/components/` each demonstrate a Spark feature
-(all using only the published runtime — no experimental APIs):
+Each component in `public/components/` shows a Spark feature. They only use
+the published, stable API:
 
 | Component | Features shown |
 |---|---|
 | `nav.html` | Client routing (active link highlight via `aria-current="page"`), theme toggle via `useStore('theme')` |
 | `hero.html` | Local state, `$:` reactive declarations, shared store (`useStore('app')`) |
-| `home.html` | Page composition — imports `hero` + demo components for the `/` route |
-| `about.html` | Page composition — uses `feature-card` with props and slots for the `/about` route |
+| `home.html` | A page: `hero` and the demo components for the `/` route |
+| `about.html` | A page: `feature-card` with props and slots for the `/about` route |
 | `demo-todo.html` | `bind:value`/`bind:checked`, `<template each>` with `key`, `$:` derived counts |
 | `demo-props.html` | `export let` props, named `<slot>`, component composition |
 | `demo-await.html` | `<template await>` with `once()`, `onMount`, loading/then/catch states |
 | `feature-card.html` | Reusable card via `export let` + `<slot>`, used by `about` and `demo-props` |
-| `footer.html` | Static content component, imported by the shell |
+| `footer.html` | A static component imported by the page shell |
 
-A component is a `.html` file with optional `<script>` and `<style>`. Top-level
-variables are reactive state — assigning to one re-patches that component's DOM.
-Derive values with `$:`, share state across components with `useStore(name)`, use
-`bind:value` for two-way binds, and pass props as attributes on the `import`
-placeholder.
+A component is a `.html` file with an optional `<script>` and `<style>`.
+Top-level variables are state, and assigning to one updates that component.
+Use `$:` for derived values, `useStore(name)` to share state between
+components, `bind:value` for two-way binding, and attributes on the `import`
+placeholder to pass props.
 
-See the [full docs](https://wilkinnovo.github.io/spark-html/docs) for the complete
-template syntax reference.
+The [docs](https://spark-html.dev/docs) have the full template syntax.

@@ -1,10 +1,10 @@
-# ⚡ Spark App
+# Spark App
 
-A minimal client-side app built with
-[spark-html](https://github.com/wilkinnovo/spark-html) — single-file HTML
-components with built-in reactivity. No compiler, no virtual DOM, no build step.
+A small client-side app made with
+[spark-html](https://github.com/wilkinnovo/spark-html). Components are plain
+`.html` files. There's no compiler and no build step.
 
-Edit `public/components/hero.html` and save to see it update instantly.
+Edit `public/components/hero.html` and save. The page updates right away.
 
 ```bash
 bun install
@@ -13,5 +13,5 @@ bun run build     # bundle → dist/, deploy anywhere
 bun run preview   # preview the production build
 ```
 
-Want server rendering or prerendered static HTML? Scaffold again and pick the
-**SSR** or **Prerender** project type.
+For server rendering or prerendered HTML, run the scaffolder again and choose
+the SSR or Prerender project type.

@@ -1,33 +1,33 @@
 # Spark for Zed
 
-[spark-html](https://github.com/wilkinnovo/spark-html) single-file component support
-for [Zed](https://zed.dev), with **full highlighting**:
+Support for [spark-html](https://github.com/wilkinnovo/spark-html) components
+in [Zed](https://zed.dev). It highlights:
 
-- **`{interpolation}`** highlighted as JavaScript — `{count * 2}`, `{ok ? a : b}`.
-- `<script>` as JavaScript, `<style>` as CSS.
-- HTML tags, attributes, and comments.
+- `{interpolations}` as JavaScript: `{count * 2}`, `{ok ? a : b}`.
+- `<script>` as JavaScript and `<style>` as CSS.
+- HTML tags, attributes and comments.
 
-It's backed by the well-tested **tree-sitter-svelte** grammar — Spark components
-are syntactically a near-subset of Svelte (HTML + `{expr}` + `<script>`/`<style>`),
-so interpolations get real grammar nodes and highlight correctly. (Spark uses
+It uses the tree-sitter-svelte grammar. Spark components are close to a
+subset of Svelte (HTML, `{expr}`, `<script>` and `<style>`), so
+interpolations are parsed properly and highlighted correctly. Spark uses
 `<template if/each/await>` instead of Svelte's `{#if}` blocks, so none of the
-Svelte-specific block syntax appears.)
+Svelte-only block syntax comes up.
 
-Because highlighting is **grammar-based**, the full current Spark surface works
-with no extra configuration — it's all HTML attributes plus injected JS:
+Since highlighting comes from the grammar, all of Spark's syntax works
+without extra setup. It's all HTML attributes plus JavaScript:
 
-- Directives: `:attr` (`:disabled`, `:class`, `:style`), `bind:value` /
-  `bind:checked` / `bind:group` / **`bind:form`**, `on*` handlers, `import`,
-  `each` / `if` / `await` / `then` / `catch` / `key` / `slot` on `<template>`.
-- In `<script>` and every `{interpolation}`: the runtime API and store helpers —
-  `useStore`, `store`, **`derived`**, `onMount`, **`query`** (from
-  `spark-html-query`) — highlight as ordinary JavaScript.
+- Directives: `:attr` (`:disabled`, `:class`, `:style`), `bind:value`,
+  `bind:checked`, `bind:group`, `bind:form`, `on*` handlers, `import`, and
+  `each`, `if`, `await`, `then`, `catch`, `key` and `slot` on `<template>`.
+- In `<script>` and every `{interpolation}`, the runtime and store functions
+  (`useStore`, `store`, `derived`, `onMount`, and `query` from
+  `spark-html-query`) are highlighted as normal JavaScript.
 
-New runtime/package features therefore need no extension update to highlight.
+New features in the runtime or packages don't need an extension update.
 
 ## Install (dev extension)
 
-1. Zed → command palette → **`zed: install dev extension`**
+1. In Zed, open the command palette and run `zed: install dev extension`.
 2. Select this `editors/zed` folder.
 
 Zed fetches the grammar pinned in `extension.toml` and loads the queries in
@@ -35,22 +35,20 @@ Zed fetches the grammar pinned in `extension.toml` and loads the queries in
 
 ## Format on save
 
-Spark is a **hybrid** syntax: HTML-style quoted attributes (`:value="x"`,
-`onclick="{fn}"`) plus Svelte-style `{interpolations}`. No off-the-shelf
-Prettier parser handles both safely — Prettier's `html` parser rewrites
-`onclick="{fn}"` into broken multi-line JS and word-wraps string literals
-*inside* `{…}`, and its `svelte` parser flat-out rejects `:attr="…"`. Either one
-can silently produce invalid Spark.
+Spark mixes HTML-style quoted attributes (`:value="x"`, `onclick="{fn}"`)
+with `{interpolations}` like Svelte's. None of Prettier's built-in parsers
+handle both. The `html` parser turns `onclick="{fn}"` into broken multi-line
+JS and wraps long strings inside `{…}`, and the `svelte` parser rejects
+`:attr="…"`. Either one can break a component without telling you.
 
-So Spark ships its own Prettier plugin,
-[`prettier-plugin-spark`](https://www.npmjs.com/package/prettier-plugin-spark):
-it formats the embedded **`<script>` (JS) and `<style>` (CSS)** blocks and
-leaves your **markup byte-for-byte untouched** — exactly in line with Spark's
-“the file you write is what runs.” Your `{…}` and `onclick="{…}"` can never be
-corrupted.
+So Spark has its own Prettier plugin,
+[`prettier-plugin-spark`](https://www.npmjs.com/package/prettier-plugin-spark).
+It formats the `<script>` (as JS) and `<style>` (as CSS) and leaves the
+markup exactly as you wrote it, so your `{…}` and `onclick="{…}"` are never
+changed.
 
-The extension already sets `prettier_parser_name = "spark"`; enable Prettier +
-the plugin once in your Zed `settings.json`:
+The extension already sets `prettier_parser_name = "spark"`. Turn on Prettier
+and the plugin once in your Zed `settings.json`:
 
 ```json
 {
@@ -65,19 +63,19 @@ the plugin once in your Zed `settings.json`:
 }
 ```
 
-That's it — Zed bundles Prettier and installs the listed plugin automatically,
-and `format_on_save` is already `"on"` by Zed default, so saving a `.html` Spark
-component formats its script/style and preserves the markup. (Prefer your own
-formatter? Point `"formatter"` at an external command in the same block.)
+Zed includes Prettier and installs the listed plugin itself, and it formats
+on save by default, so saving a Spark component formats its script and style
+and leaves the markup alone. (To use a different formatter, point
+`"formatter"` at an external command in the same block.)
 
 ## Publish (Zed extension registry)
 
-There's no `zed publish` CLI — it's a registry PR:
+There's no `zed publish` command. You open a PR on the registry:
 
-1. Fork **`zed-industries/extensions`**.
+1. Fork `zed-industries/extensions`.
 2. Add this repo as a git submodule under `extensions/` and an entry in
-   `extensions.toml` pointing at the `editors/zed` directory + this version.
-3. Open a PR; Zed CI builds and lists it.
+   `extensions.toml` that points at the `editors/zed` folder and this version.
+3. Open a PR. Zed's CI builds it and adds it to the list.
 
-`path_suffixes = ["html"]` makes Zed treat all `.html` files as Spark while the
-extension is enabled — scope it to your components directory if you prefer.
+`path_suffixes = ["html"]` makes Zed treat every `.html` file as Spark while
+the extension is on. Limit it to your components folder if you prefer.

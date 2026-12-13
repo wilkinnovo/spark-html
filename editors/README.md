@@ -1,13 +1,12 @@
 # Editor support for Spark
 
-Syntax highlighting — and, in VS Code, full language-server features — for
-`spark-html` single-file components.
+Syntax highlighting for `spark-html` components, plus language-server
+features in VS Code.
 
 | Editor | Folder | `{…}` highlighting | LSP (diagnostics, go-to-def, completion, hover) | Format on save | Notes |
 |--------|--------|--------------------|------------------------------------------------|----------------|-------|
-| VS Code | [`vscode/`](vscode) | ✅ (TextMate injection) | ✅ (`spark-html-language-server`) | — | Layers on built-in HTML; launches the language server in Spark workspaces. Package with `vsce`. |
-| Zed | [`zed/`](zed) | ✅ (tree-sitter-svelte) | — | ✅ (`prettier-plugin-spark`) | Reuses the Svelte grammar (Spark is a syntactic subset); install as a dev extension. Formatting uses the dedicated plugin (formats `<script>`/`<style>`, leaves markup intact) — enable it once, see its README. |
+| VS Code | [`vscode/`](vscode) | yes (TextMate injection) | yes (`spark-html-language-server`) | no | Adds to the built-in HTML support and starts the language server in Spark projects. Package it with `vsce`. |
+| Zed | [`zed/`](zed) | yes (tree-sitter-svelte) | no | yes (`prettier-plugin-spark`) | Uses the Svelte grammar, since Spark syntax is close to a subset of it. Install it as a dev extension. Formatting uses Spark's Prettier plugin, which formats `<script>` and `<style>` and leaves the markup alone; you turn it on once, see its README. |
 
-Both keep components as plain `.html` — no new file extension, in line with
-Spark's "the file you write is what runs" principle. See each folder's README to
-install.
+Both keep components as plain `.html` files, with no new file extension.
+Each folder's README explains how to install it.

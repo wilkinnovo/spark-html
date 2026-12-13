@@ -1,12 +1,13 @@
-# krausest truth harness
+# krausest benchmark harness
 
-Paired vanilla+spark runs of the official webdriver-ts harness against this
-repo's core. `./run.sh --count 6` (headless dev loop), `--windowed --count 15`
-for ledger numbers. `impl/` = the PR #2048 implementation. See
-`spark-speed-up-max.md` §4-F0 and §5 (bench discipline).
+Runs the official webdriver-ts harness on vanilla and on this repo's
+spark-html in the same session. Use `./run.sh --count 6` (headless) while
+working, and `--windowed --count 15` or more for numbers that go in the
+ledger. `impl/` is the implementation submitted in PR #2048. See
+`spark-speed-up-max.md` §4-F0 and §5 for how to run benchmarks.
 
-The browser is `$CHROME` (default `/snap/bin/chromium`, else `chromium` on
-PATH — on Arch/Omarchy that is `sudo pacman -S chromium`). The script stops
-before doing anything when it is not there. To use another Chromium-based
-build: `CHROME=/usr/bin/google-chrome ./run.sh …` — and name the browser in
-the ledger entry, since ratios are only comparable within one browser.
+The browser is `$CHROME` (default `/snap/bin/chromium`, otherwise `chromium`
+on PATH; on Arch/Omarchy, `sudo pacman -S chromium`). The script stops
+straight away if it can't find one. To use another Chromium-based browser,
+run `CHROME=/usr/bin/google-chrome ./run.sh …` and write the browser in the
+ledger entry, since ratios can only be compared within one browser.

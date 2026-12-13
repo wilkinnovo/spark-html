@@ -1,13 +1,14 @@
 # spark-html-dev-tls
 
-Local **HTTPS for your spark-html dev server**, so you can test secure-context
-browser APIs — **camera, microphone, geolocation, service workers** — from a
-real phone on your LAN. These APIs only work over `https://` (or `localhost`),
-so a plain `http://192.168.x.x:3000` dev URL can't use them. This wraps that
-dev server with a self-signed TLS reverse proxy.
+HTTPS for your spark-html dev server, so you can test browser APIs that need
+a secure context (camera, microphone, geolocation, service workers) from a
+real phone on your network. Those APIs only work over `https://` or on
+`localhost`, so a dev URL like `http://192.168.x.x:3000` can't use them. This
+package puts a TLS proxy with a self-signed certificate in front of your dev
+server.
 
-It's a **testing tool, and purely additive**: your normal `dev` script is left
-exactly as it is (plain HTTP). You add a `secure` script that wraps it.
+It's only for testing and doesn't change your setup. Your `dev` script stays
+plain HTTP, and you add a `secure` script next to it.
 
 ```json
 {
@@ -23,26 +24,26 @@ bun run dev      # unchanged — http://localhost:3000
 bun run secure   # https://<your-lan-ip>:3000  → open this on your phone
 ```
 
-`secure` auto-detects the project (a `spark.json` / `pages/` folder → spark-ssr;
-a `spark.config.js` → spark-html-bun), spawns that same dev server on a private
-port, and fronts it with HTTPS. It works the same for **SSR, client-only, and
-prerender** apps — an HTTP→HTTPS proxy doesn't care what's behind it.
+`secure` looks at your project to find the dev server (a `spark.json` or
+`pages/` folder means spark-ssr; a `spark.config.js` means spark-html-bun),
+starts it on a private port and serves it over HTTPS. It works the same for
+SSR, client-only and prerendered apps.
 
 ## What it handles
 
-- **Plain requests** stream straight through.
-- **Live reload / live data** (spark-ssr's `/__spark/reload` and `/__spark/live`
-  Server-Sent Events) pass through as live streams.
-- **Hot module reload** (spark-html-bun's `/__spark_hmr` WebSocket) is relayed.
-- **Secure cookies** work — the proxy adds `x-forwarded-proto: https`, so the
-  dev server marks session/flash cookies `Secure` correctly.
+- Normal requests are streamed through.
+- spark-ssr's live reload and live data (`/__spark/reload` and
+  `/__spark/live`, Server-Sent Events) stay open as streams.
+- spark-html-bun's hot reload WebSocket (`/__spark_hmr`) is passed through.
+- Secure cookies work. The proxy sets `x-forwarded-proto: https`, so the dev
+  server marks session and flash cookies as `Secure`.
 
-## Requirements & options
+## Requirements and options
 
-`openssl` (a system tool, already on macOS/Linux and via Git-Bash/WSL on
-Windows) generates the certificate — no npm dependencies. The cert is cached in
-`.spark/dev.{pem,key}` with a SAN covering `localhost`, `127.0.0.1`, and your
-LAN IPs, and reused until it nears expiry.
+The certificate is made with `openssl`, which comes with macOS and Linux (on
+Windows, use Git Bash or WSL). There are no npm dependencies. The certificate
+is saved in `.spark/dev.{pem,key}`, covers `localhost`, `127.0.0.1` and your
+local IP addresses, and is reused until it's close to expiring.
 
 ```bash
 spark-html-dev-tls --port 8443            # pick the HTTPS port
@@ -50,7 +51,7 @@ spark-html-dev-tls --cert c.pem --key k   # bring your own cert (e.g. mkcert, fo
 spark-html-dev-tls -- bun spark-ssr       # skip auto-detect; wrap an explicit command
 ```
 
-Self-signed certificates show a one-time browser warning (accept it, or install
-a [mkcert](https://github.com/FiloSottile/mkcert) cert and pass `--cert/--key`
-for a trusted, warning-free experience). This is a **dev-only** tool; production
-HTTPS is normally terminated by your host or a reverse proxy.
+A self-signed certificate makes the browser warn you once. Accept it, or make
+a trusted certificate with [mkcert](https://github.com/FiloSottile/mkcert) and
+pass it with `--cert` and `--key`. This is for development only. In production
+your host or reverse proxy normally handles HTTPS.

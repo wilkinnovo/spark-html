@@ -3,40 +3,39 @@
 [Prettier](https://prettier.io) plugin for
 [spark-html](https://github.com/wilkinnovo/spark-html) single-file components.
 
-## Why a dedicated plugin
+## Why a separate plugin
 
-Spark components are a **hybrid** syntax — HTML-style quoted attributes
-(`:value="x"`, `onclick="{fn}"`) **and** Svelte-style `{interpolations}`. No
-built-in Prettier parser handles both without breaking your code:
+Spark components mix HTML-style quoted attributes (`:value="x"`,
+`onclick="{fn}"`) with `{interpolations}` like Svelte's. None of Prettier's
+built-in parsers handle both:
 
-- The **`html`** parser treats `onclick="{fn}"` as a JS event attribute and
-  rewrites it into broken multi-line JS, and it word-wraps string literals
-  **inside** `{…}` (changing their value).
-- The **`svelte`** parser rejects Spark's quoted `:attr="…"` / `bind:x="…"`.
+- The `html` parser treats `onclick="{fn}"` as a JS event attribute and turns
+  it into broken multi-line JS. It also wraps long strings inside `{…}`,
+  which changes their value.
+- The `svelte` parser rejects Spark's quoted `:attr="…"` and `bind:x="…"`.
 
-Both can silently produce **invalid Spark**.
+Either one can break a component without telling you.
 
 ## What it does
 
-It honours Spark's core promise — *the markup you write is what runs* — by
-formatting only what's safe to format:
+It only formats the parts that are safe to format:
 
-- **`<script>`** → formatted as JavaScript (Prettier `babel`).
-- **`<style>`** → formatted as CSS (Prettier `css`).
-- **`<spark-ssr>` block bodies** → one binding per line with the `=` column
-  aligned; SQL that exceeds the print width is broken before its top-level
-  clauses (`FROM`, `WHERE`, `ORDER BY`, …) with continuations indented — the
-  scanner is quote-aware, so keywords inside `'strings'` never cause a break,
-  and a statement containing a `--` comment keeps its authored line structure.
-  `METHOD /path → …` endpoint lines and URL/glob/module sources are handled
-  too; any line the grammar doesn't recognize passes through byte-identical.
-  (spark-ssr itself is reflow-tolerant — this is purely for humans reading
-  the page.)
-- **Everything else (your markup)** → left **byte-for-byte untouched**.
+- `<script>` is formatted as JavaScript (Prettier's `babel` parser).
+- `<style>` is formatted as CSS (Prettier's `css` parser).
+- `<spark-ssr>` blocks get one binding per line with the `=` signs lined up.
+  SQL longer than the print width is split before its main clauses (`FROM`,
+  `WHERE`, `ORDER BY`, …) with the rest indented. Keywords inside
+  `'strings'` are ignored, and a statement with a `--` comment keeps its line
+  breaks. `METHOD /path → …` lines and URL, glob and module sources are
+  handled too, and any line it doesn't recognize is left exactly as it was.
+  (spark-ssr doesn't care about the layout. This is only for people reading
+  the file.)
+- Everything else, your markup, is left exactly as you wrote it.
 
-So `{interpolations}`, `onclick="{handlers}"`, `:bindings`, `<template if/each>`
-— none of it can ever be mangled. It's idempotent, and if a `<script>`/`<style>`
-block can't be parsed it's left as-is rather than failing the whole file.
+So `{interpolations}`, `onclick="{handlers}"`, `:bindings` and
+`<template if/each>` are never touched. Running it twice gives the same
+result, and if a `<script>` or `<style>` can't be parsed it's left alone
+instead of failing the whole file.
 
 ## Install
 
@@ -46,8 +45,8 @@ bun add -d prettier prettier-plugin-spark
 
 ## Use
 
-Spark components use the `.html` extension, so select the plugin's `spark` parser
-for them. In `.prettierrc`:
+Spark components use the `.html` extension, so tell Prettier to use the
+plugin's `spark` parser for them. In `.prettierrc`:
 
 ```json
 {
@@ -62,14 +61,14 @@ for them. In `.prettierrc`:
 bunx prettier --write "src/**/*.html"
 ```
 
-(If you also have non-Spark `.html` files, scope the override to your components
-directory, e.g. `"files": "components/**/*.html"`.)
+(If you also have `.html` files that aren't Spark components, limit the
+override to your components folder, e.g. `"files": "components/**/*.html"`.)
 
 ### Zed
 
 The [Spark Zed extension](https://github.com/wilkinnovo/spark-html/tree/main/editors/zed)
-already sets `prettier_parser_name = "spark"`. Enable Prettier + this plugin for
-the `Spark` language once in your Zed `settings.json`:
+already sets `prettier_parser_name = "spark"`. Turn on Prettier and this
+plugin for the `Spark` language once in your Zed `settings.json`:
 
 ```json
 {
@@ -84,37 +83,14 @@ the `Spark` language once in your Zed `settings.json`:
 }
 ```
 
-Format-on-save is on by Zed default, so saving a component formats its
-script/style and preserves the markup.
+Zed formats on save by default, so saving a component formats its script and
+style and leaves the markup alone.
 
-## The Spark family
+## More packages
 
-Small, single-purpose packages that share one philosophy: no compiler, no
-virtual DOM, no build step required — built for humans who love hand-writing
-their web apps. Add only what you use.
-
-| Package | What it does |
-|---|---|
-| [`spark-html`](https://www.npmjs.com/package/spark-html) | The runtime — components, reactivity, stores, forms, scoped styles. ~14.6 kB gzip, 0 deps. |
-| [`spark-html-bun`](https://www.npmjs.com/package/spark-html-bun) | Dev server, bundler & preview on Bun — scoped HMR, no-build dev, post-build pipeline. |
-| [`spark-html-router`](https://www.npmjs.com/package/spark-html-router) | `<template route>` routing — nested routes/layouts, `route.query`, active links. |
-| [`spark-html-theme`](https://www.npmjs.com/package/spark-html-theme) | Dark/light/system theming in one line — persisted, no flash. |
-| [`spark-html-head`](https://www.npmjs.com/package/spark-html-head) | Reactive `<title>`/`<meta>` per route + a `head` store. |
-| [`spark-html-motion`](https://www.npmjs.com/package/spark-html-motion) | Enter/leave transitions on if/each blocks — `transition="fade|slide|scale"`. |
-| [`spark-html-devtools`](https://www.npmjs.com/package/spark-html-devtools) | In-page devtools — live stores, component tree, patch activity. |
-| [`spark-html-query`](https://www.npmjs.com/package/spark-html-query) | Declarative async data — a self-fetching store (`loading`/`error`/`data`/`refetch`). |
-| [`spark-html-persist`](https://www.npmjs.com/package/spark-html-persist) | Persist stores to localStorage/sessionStorage in one line. |
-| [`spark-html-websocket`](https://www.npmjs.com/package/spark-html-websocket) | A WebSocket as a reactive store — auto-reconnect, JSON, `send()`. |
-| [`spark-prerender`](https://www.npmjs.com/package/spark-prerender) | Build-time SEO prerender + sitemap/robots — no SSR server. |
-| [`spark-ssr`](https://www.npmjs.com/package/spark-ssr) | Full-stack SSR on Bun — the template is the backend: inferred DB, REST CRUD, auth, live updates. Precompiled + response-cached: fast by default. |
-| [`spark-html-image`](https://www.npmjs.com/package/spark-html-image) | Build-time image optimization — webp/avif + responsive `srcset`, zero config. |
-| [`spark-html-font`](https://www.npmjs.com/package/spark-html-font) | Font loading optimizer — preload + size-adjusted fallbacks, no FOUT. |
-| [`spark-html-manifest`](https://www.npmjs.com/package/spark-html-manifest) | PWA manifest + icons + head tags (and optional service worker) from one config. |
-| [`spark-html-offline`](https://www.npmjs.com/package/spark-html-offline) | Offline URL imports — a service worker that caches CDN components. |
-| [`spark-html-sri`](https://www.npmjs.com/package/spark-html-sri) | Subresource Integrity — hash + verify assets and remote components. |
-| [`create-spark-html-app`](https://www.npmjs.com/package/create-spark-html-app) | Scaffold a spark-html app in one command. |
-| [`prettier-plugin-spark`](https://www.npmjs.com/package/prettier-plugin-spark) | Prettier for components — formats `<script>`/`<style>`, markup stays byte-for-byte. |
-| [`spark-html-language-server`](https://www.npmjs.com/package/spark-html-language-server) | LSP — diagnostics, go-to-definition, prop autocomplete, hover docs. |
+This package is part of [Spark](https://github.com/wilkinnovo/spark-html).
+The other packages are listed in the
+[main README](https://github.com/wilkinnovo/spark-html#packages).
 
 ## License
 
