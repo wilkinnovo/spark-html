@@ -16,7 +16,7 @@ virtual DOM and no build step.
 </style>
 ```
 
-The runtime is 17.90 kB gzipped and has no dependencies.
+The runtime is 17.95 kB gzipped and has no dependencies.
 
 ---
 
@@ -295,18 +295,18 @@ port. It needs no config and exits with an error code if it finds something.
 ## Performance
 
 On the [krausest js-framework-benchmark](https://github.com/krausest/js-framework-benchmark),
-spark-html 1.9.1 takes 1.17× as long as hand-written vanilla JS (CPU geomean;
+spark-html 1.10.0 takes 1.17× as long as hand-written vanilla JS (CPU geomean;
 25 iterations against the `vanillajs` reference in the same session, windowed
 Chromium). Vue is at 1.31 and Angular at 1.45 on the published table. Run
-memory is about 1.47× vanilla. Spark is listed in the official benchmark.
+memory is about 1.46× vanilla. Spark is listed in the official benchmark.
 
 | Benchmark          | ratio vs vanilla |     | Benchmark          | ratio vs vanilla |
 | ------------------ | ---------------: | --- | ------------------ | ---------------: |
-| create 1,000 rows  |            1.28× |     | remove one         |            1.08× |
-| replace 1,000 rows |            1.24× |     | create 10,000 rows |            1.18× |
-| update every 10th  |            1.19× |     | append 1,000       |            1.25× |
-| select row         |            0.95× |     | clear              |            1.11× |
-| swap rows          |            1.28× |     | CPU geomean        |           1.170× |
+| create 1,000 rows  |            1.28× |     | remove one         |            1.11× |
+| replace 1,000 rows |            1.23× |     | create 10,000 rows |            1.20× |
+| update every 10th  |            1.18× |     | append 1,000       |            1.29× |
+| select row         |            0.91× |     | clear              |            1.10× |
+| swap rows          |            1.30× |     | CPU geomean        |           1.172× |
 
 Changing state in place (`rows[i].label += '!'`) is as fast as reassigning
 it. First paint isn't listed because the harness takes a single sample that

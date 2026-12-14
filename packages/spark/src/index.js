@@ -442,9 +442,25 @@ async function resolveImportNode(node, scope = null) {
   }
 }
 
+// A cross-origin import (another server: a CDN) is NOT awaited — a slow or
+// unreachable host must never hold back the page around it. Its placeholder
+// stays cloaked in place; when the fetch lands the host takes the spot and,
+// if its owner has already booted, boots there and then. (An owner that has
+// not booted yet picks it up in its own boot sweep.) The prerenderer still
+// waits, so the built HTML is complete.
 async function resolveImports(root) {
-  const nodes = [...root.querySelectorAll('[import]')];
-  await Promise.all(nodes.map((node) => resolveImportNode(node)));
+  await Promise.all([...root.querySelectorAll('[import]')].map((node) => {
+    const p = resolveImportNode(node);
+    if (isPrerender() || !/^https?:/.test(node.getAttribute('import'))) return p;
+    p.then((host) => {
+      const o = host && ownerOf(host);
+      if (host && (!o || o.__sparkBooted)) {
+        bootComponent(host);
+        host.querySelectorAll('[name]').forEach(bootComponent);
+        scheduleRerender(host);
+      }
+    });
+  }));
 }
 
 // Hydrate imports inside a freshly-rendered each/if block. patch() is

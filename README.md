@@ -33,10 +33,10 @@ it, and Spark makes it reactive.
 </script>
 ```
 
-There is no compiler and no virtual DOM. The runtime is 17.90 kB gzipped and
+There is no compiler and no virtual DOM. The runtime is 17.95 kB gzipped and
 has no dependencies.
 
-On the krausest js-framework-benchmark, spark-html 1.9.1 takes 1.17× as long as
+On the krausest js-framework-benchmark, spark-html 1.10.0 takes 1.17× as long as
 hand-written vanilla JS (CPU geomean). That puts it ahead of Vue and
 Angular on the published table, without a build step. Details are under
 [Performance](#performance).
@@ -98,33 +98,34 @@ files at a URL, so you can even `import` one from a CDN. See
 ## Performance
 
 These numbers come from the [krausest js-framework-benchmark](https://github.com/krausest/js-framework-benchmark),
-run locally with its webdriver-ts harness: spark-html 1.9.1 and the
+run locally with its webdriver-ts harness: spark-html 1.10.0 and the
 `vanillajs` reference in the same session, 25 iterations each, windowed
 Chromium. Spark is also listed in the official benchmark (PR #2048).
 
 | Benchmark | vanilla (ms) | spark (ms) | ratio |
 |---|---:|---:|---:|
-| create 1,000 rows | 80.4 | 103.0 | 1.28× |
-| replace 1,000 rows | 87.4 | 108.4 | 1.24× |
-| update every 10th (×16) | 41.6 | 49.5 | 1.19× |
-| select row | 13.2 | 12.5 | 0.95× |
-| swap rows | 49.6 | 63.7 | 1.28× |
-| remove one | 47.5 | 51.3 | 1.08× |
-| create 10,000 rows | 905.2 | 1070.6 | 1.18× |
-| append 1,000 | 93.9 | 117.7 | 1.25× |
-| clear (×8) | 29.1 | 32.4 | 1.11× |
-| CPU geomean | | | 1.170× |
+| create 1,000 rows | 83.1 | 106.1 | 1.28× |
+| replace 1,000 rows | 92.8 | 113.8 | 1.23× |
+| update every 10th (×16) | 41.9 | 49.5 | 1.18× |
+| select row | 13.6 | 12.4 | 0.91× |
+| swap rows | 49.4 | 64.4 | 1.30× |
+| remove one | 47.0 | 52.3 | 1.11× |
+| create 10,000 rows | 902.6 | 1085.8 | 1.20× |
+| append 1,000 | 94.5 | 122.0 | 1.29× |
+| clear (×8) | 29.6 | 32.6 | 1.10× |
+| CPU geomean | | | 1.172× |
 
 On the published solidjs.com scale, Vue sits at 1.31 and Angular at 1.45. Run
-memory is about 1.47× vanilla.
+memory is about 1.46× vanilla.
 
 First paint isn't in the table. The harness takes one sample per run, and the
-number depends more on the machine's display setup than on the framework: 2.06×
+number depends more on the machine's display setup than on the framework: 1.96×
 in this run, 0.96× in the 1.8.0 run on another machine, 1.5–2.4× on the CI
 runner. Between releases it hasn't moved. A headless A/B of 1.8.2, 1.9.0 and
 1.9.1 over 60 alternating rounds measured 86.5, 86.8 and 87.4 ms.
 
-1.9 had no performance work. The 1.8.0 run measured 1.185× on a different
+1.9 and 1.10 had no performance work, and the 1.10.0 run matches the 1.9.1 run
+on the same machine (1.170×). The 1.8.0 run measured 1.185× on a different
 machine, so the lower number now isn't a real gain. The nightly CI benchmark
 puts 1.9.1 (1.21×, 1.24×) in the same range as 1.8.2 over eleven nights
 (1.19–1.25×). Select row is the one result that changed: 1.18–1.37× for 1.8.2

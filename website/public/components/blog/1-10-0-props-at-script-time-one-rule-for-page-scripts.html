@@ -18,6 +18,15 @@
     takes three of those off the list. Nothing new to learn: three things you
     would expect to work now do.</p>
 
+    <p><strong>Update, 1.10.1:</strong> a component imported from another
+    server (<code>import="https://…"</code>) no longer holds back the page
+    around it. Until now a component appeared only when everything imported
+    inside it had arrived, so one slow CDN kept a whole route blank after a
+    navigation, and on first load kept the app from starting. That is what
+    made this site's home page come up empty now and then. It is older than
+    1.10. The remote component now arrives in place when it is ready, with
+    its props, and the rest of the page doesn't wait.</p>
+
     <h2 id="props">A script sees its props</h2>
     <p>Until now a component's script ran with its defaults, and the passed
     values were applied afterwards. So this printed <code>0</code>:</p>

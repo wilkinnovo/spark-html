@@ -61,6 +61,7 @@ bun add -d spark-html-bun</pre>
 &lt;/script&gt;</pre>
     <p>Serve the folder with any static server (<code>bunx serve</code>, <code>python3 -m http.server</code>) and open it. Components are files at a URL, so you can also import one from a CDN or another repo:</p>
     <pre spark-ignore>&lt;div import="https://cdn.jsdelivr.net/gh/you/repo/card.html"&gt;&lt;/div&gt;</pre>
+    <p>The page doesn't wait for a component on another server. Everything around it renders and works straight away, and the remote component appears in its place when it arrives. If that server is slow or down, only that one spot stays empty. (Before 1.10.1 the component holding it, and on first load the whole app, waited with it.)</p>
     <p class="note">The file you ship is the file that runs, and installing Spark can be a single <code>&lt;script&gt;</code> tag. There's a complete example in <code>examples/no-build</code>, and the <strong>URL import</strong> tab on the home page loads a component from a CDN.</p>
 
     <h2 id="components">Components</h2>
@@ -346,24 +347,24 @@ export default {
     <p><strong>5. No flash on load.</strong> Spark keeps its elements hidden until each component has started, been styled and rendered, so you never see raw <code>{braces}</code> or unstyled markup.</p>
 
     <h2 id="perf">Performance</h2>
-    <p>These numbers come from the <a href="https://github.com/krausest/js-framework-benchmark" target="_blank" rel="noopener">krausest js-framework-benchmark</a>, the table most frameworks are compared on, measured against its hand-written <code>vanillajs</code> implementation. Spark 1.9.1 and vanilla ran in the same session on the same machine, 25 iterations each, in windowed Chromium with the benchmark's own webdriver-ts harness:</p>
+    <p>These numbers come from the <a href="https://github.com/krausest/js-framework-benchmark" target="_blank" rel="noopener">krausest js-framework-benchmark</a>, the table most frameworks are compared on, measured against its hand-written <code>vanillajs</code> implementation. Spark 1.10.0 and vanilla ran in the same session on the same machine, 25 iterations each, in windowed Chromium with the benchmark's own webdriver-ts harness:</p>
     <table>
       <thead><tr><th>Benchmark</th><th>vanilla (ms)</th><th>spark (ms)</th><th>ratio</th></tr></thead>
       <tbody>
-        <tr><td>create 1,000 rows</td><td>80.4</td><td>103.0</td><td>1.28×</td></tr>
-        <tr><td>replace 1,000 rows</td><td>87.4</td><td>108.4</td><td>1.24×</td></tr>
-        <tr><td>update every 10th (×16)</td><td>41.6</td><td>49.5</td><td>1.19×</td></tr>
-        <tr><td>select row</td><td>13.2</td><td>12.5</td><td>0.95×</td></tr>
-        <tr><td>swap rows</td><td>49.6</td><td>63.7</td><td>1.28×</td></tr>
-        <tr><td>remove one</td><td>47.5</td><td>51.3</td><td>1.08×</td></tr>
-        <tr><td>create 10,000 rows</td><td>905.2</td><td>1,070.6</td><td>1.18×</td></tr>
-        <tr><td>append 1,000</td><td>93.9</td><td>117.7</td><td>1.25×</td></tr>
-        <tr><td>clear (×8)</td><td>29.1</td><td>32.4</td><td>1.11×</td></tr>
+        <tr><td>create 1,000 rows</td><td>83.1</td><td>106.1</td><td>1.28×</td></tr>
+        <tr><td>replace 1,000 rows</td><td>92.8</td><td>113.8</td><td>1.23×</td></tr>
+        <tr><td>update every 10th (×16)</td><td>41.9</td><td>49.5</td><td>1.18×</td></tr>
+        <tr><td>select row</td><td>13.6</td><td>12.4</td><td>0.91×</td></tr>
+        <tr><td>swap rows</td><td>49.4</td><td>64.4</td><td>1.30×</td></tr>
+        <tr><td>remove one</td><td>47.0</td><td>52.3</td><td>1.11×</td></tr>
+        <tr><td>create 10,000 rows</td><td>902.6</td><td>1,085.8</td><td>1.20×</td></tr>
+        <tr><td>append 1,000</td><td>94.5</td><td>122.0</td><td>1.29×</td></tr>
+        <tr><td>clear (×8)</td><td>29.6</td><td>32.6</td><td>1.10×</td></tr>
       </tbody>
     </table>
-    <p><strong>CPU geomean: 1.170× vanilla. Run memory: about 1.47× vanilla.</strong> Changing state in place (<code>rows[i].label += '!'</code>, <code>rows[1] = x</code>) is as fast as reassigning it, so the normal way to write Spark is also the fast way. On the table solidjs.com publishes from the same benchmark, Vue is at 1.31 and Angular at 1.45. Those come from a different machine, so treat the comparison as approximate. Single results move around between runs (create 1,000 rows was 1.19× in the 1.8.0 run and 1.28× in this one; remove one was 1.16× then and 1.08× now), which is why the geomean is the number to look at.</p>
-    <p>First paint isn't in the table. The harness takes one sample per run, and the result depends more on the machine's display setup than on the framework: 2.06× in this run, 0.96× in the 1.8.0 run on another machine, 1.5–2.4× on the CI runner. We used to put a first-paint number in the headline and stopped. Between releases it hasn't changed: a headless A/B of 1.8.2, 1.9.0 and 1.9.1 over 60 alternating rounds measured 86.5, 86.8 and 87.4 ms. These are our own runs. Spark is listed in the official benchmark (PR #2048), and its published Chrome numbers will come with the next upstream results. The method, raw medians and earlier runs are in the repo's <code>benchmarks.md</code>.</p>
-    <p><strong>Compared with the 1.8.0 run.</strong> 1.9 had no performance work. The geomean was 1.185× then and is 1.170× now, but on a different machine, so it isn't a real gain. The nightly CI benchmark puts 1.9.1 (1.21×, 1.24×) in the same range 1.8.2 had over eleven nights (1.19–1.25×). The one result that changed is select row: 1.18–1.37× for 1.8.2 on CI and 1.09–1.14× for 1.9.</p>
+    <p><strong>CPU geomean: 1.172× vanilla. Run memory: about 1.46× vanilla.</strong> Changing state in place (<code>rows[i].label += '!'</code>, <code>rows[1] = x</code>) is as fast as reassigning it, so the normal way to write Spark is also the fast way. On the table solidjs.com publishes from the same benchmark, Vue is at 1.31 and Angular at 1.45. Those come from a different machine, so treat the comparison as approximate. Single results move around between runs (create 1,000 rows was 1.19× in the 1.8.0 run and 1.28× in this one; remove one was 1.16× then and 1.11× now), which is why the geomean is the number to look at.</p>
+    <p>First paint isn't in the table. The harness takes one sample per run, and the result depends more on the machine's display setup than on the framework: 1.96× in this run, 0.96× in the 1.8.0 run on another machine, 1.5–2.4× on the CI runner. We used to put a first-paint number in the headline and stopped. Between releases it hasn't changed: a headless A/B of 1.8.2, 1.9.0 and 1.9.1 over 60 alternating rounds measured 86.5, 86.8 and 87.4 ms. These are our own runs. Spark is listed in the official benchmark (PR #2048), and its published Chrome numbers will come with the next upstream results. The method, raw medians and earlier runs are in the repo's <code>benchmarks.md</code>.</p>
+    <p><strong>Compared with earlier runs.</strong> 1.9 and 1.10 had no performance work. The 1.9.1 run on this machine measured 1.170×, so 1.10.0 is unchanged. The 1.8.0 run measured 1.185× on a different machine, so the lower number now isn't a real gain. The nightly CI benchmark puts 1.9.1 (1.21×, 1.24×) in the same range 1.8.2 had over eleven nights (1.19–1.25×). The one result that changed is select row: 1.18–1.37× for 1.8.2 on CI and 1.09–1.14× for 1.9.</p>
     <p>Where the speed comes from: keyed lists skip the unchanged rows at both ends and reorder the rest with as few moves as possible (swapping two rows is 2 DOM moves, not 997). Each binding knows which variables it reads, so a change goes straight to the bindings that use it in every row, without bookkeeping per row. Bindings like <code>key === selected</code> are indexed by key, so changing the selection touches two rows, not a thousand. New rows are cloned 64 at a time from a prepared template, and row events go through one listener on the document, so creating 1,000 rows adds no listeners or handler functions. And after the first paint, before you click anything, Spark runs its row code once so the browser has already optimized it. None of this adds API or concepts. The runtime's size limit, 18.00 KB gzipped, has been fixed since 1.2.</p>
 
     <h2 id="debugging">Debugging</h2>

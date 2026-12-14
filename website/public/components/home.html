@@ -16,7 +16,7 @@
 
     <!-- CPU geomean on the krausest scale (benchmarks.md, count=25 windowed;
          lower is better). Bar lengths are proportional to the scores:
-         vanilla 1.00, spark 1.170, Vue 1.31, Angular 1.45 (solidjs.com
+         vanilla 1.00, spark 1.172, Vue 1.31, Angular 1.45 (solidjs.com
          reference; Vue/Angular are reference-frame numbers, see docs#perf). -->
     <div class="fp" aria-label="CPU speed, krausest js-framework-benchmark, lower is better: hand-written vanilla JS 1.00, spark-html 1.17 with no build step, Vue 1.31, Angular 1.45">
       <p class="fp-title">CPU time <span class="fp-vs">compared with hand-written vanilla JS (geomean, lower is better)</span></p>
@@ -40,7 +40,7 @@
         <span class="fp-track"><span class="fp-bar fp-bar-ng"></span></span>
         <span class="fp-ms fp-ms-van">1.45×</span>
       </div>
-      <p class="fp-note">From the krausest js-framework-benchmark, spark-html 1.9.1 and vanilla run on the same machine. Vue and Angular are from the published table. Spark is the only one here without a compiler or build step. Run memory is about 1.47× vanilla. <a href="{app.base}/docs#perf">How it was measured, and the full table</a></p>
+      <p class="fp-note">From the krausest js-framework-benchmark, spark-html 1.10.0 and vanilla run on the same machine. Vue and Angular are from the published table. Spark is the only one here without a compiler or build step. Run memory is about 1.46× vanilla. <a href="{app.base}/docs#perf">How it was measured, and the full table</a></p>
     </div>
   </div>
 
@@ -278,7 +278,7 @@
   .fp-name-spark { color: var(--spark-ink); font-weight: 700; }
   .fp-track { position: relative; height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
   .fp-bar { position: absolute; inset: 0 auto 0 0; border-radius: 5px; transform-origin: left; transform: scaleX(1); }
-  .fp-bar-spark { width: 80.7%; background: linear-gradient(90deg, var(--spark-ink), #ffe28a); box-shadow: 0 0 12px rgba(255, 210, 74, .45); animation: fp-grow 1.16s cubic-bezier(.2,.7,.3,1) both; }
+  .fp-bar-spark { width: 80.8%; background: linear-gradient(90deg, var(--spark-ink), #ffe28a); box-shadow: 0 0 12px rgba(255, 210, 74, .45); animation: fp-grow 1.16s cubic-bezier(.2,.7,.3,1) both; }
   .fp-bar-spark::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform: translateX(-100%); animation: fp-shine 1.8s ease-out 1.3s 2; }
   .fp-bar-van { width: 69%; background: var(--muted-dim); animation: fp-grow 1.05s cubic-bezier(.2,.7,.3,1) both; }
   .fp-bar-vue { width: 90.3%; background: var(--muted-dim); animation: fp-grow 1.2s cubic-bezier(.2,.7,.3,1) both; }
