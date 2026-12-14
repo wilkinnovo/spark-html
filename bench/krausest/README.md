@@ -11,3 +11,7 @@ on PATH; on Arch/Omarchy, `sudo pacman -S chromium`). The script stops
 straight away if it can't find one. To use another Chromium-based browser,
 run `CHROME=/usr/bin/google-chrome ./run.sh …` and write the browser in the
 ledger entry, since ratios can only be compared within one browser.
+
+First paint is not read from this harness: it takes one sample per run. Use
+`bun bench/first-paint/run.mjs` (30 cold loads per page, paired, with
+`--latency` and `--against <version>`); its header explains the output.

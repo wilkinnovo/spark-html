@@ -10,6 +10,23 @@ Versions follow semver; [V1-API-FREEZE.md](V1-API-FREEZE.md) says what counts
 as the public API. Releases before 1.9.0 are summarized in one line each; the
 commit history has the detail.
 
+## spark-html-bun 1.2.0 (2026-12-14)
+
+- Added: `spark build` lists the component files a page is certain to need
+  in `<head>` as preload links, so the browser downloads them together with
+  the script. Before, each level of nested components cost one more round
+  trip before the page could paint. On the benchmark app with responses
+  delayed by 100 ms, first paint moved from 114 ms behind a hand-written page
+  to 19 ms behind. Only an `import="…"` with a fixed path outside any
+  `<template>` is listed. `preload: false` in `spark.config.js` turns it off.
+
+## create-spark-html-app 1.2.1 (2026-12-14)
+
+- Changed: the client template's module script is `async`, so the app starts
+  when the script arrives instead of waiting for the stylesheet. With the
+  preloads above this brings first paint level with a hand-written page on a
+  real network.
+
 ## spark-html 1.10.3 (2026-12-14)
 
 One fix, and a smaller runtime: 18,282 of the 18,432-byte budget (it was
