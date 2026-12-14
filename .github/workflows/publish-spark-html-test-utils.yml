@@ -40,6 +40,11 @@ jobs:
       - name: Run tests
         run: bun run test
 
+      # The same suites again, against the packed tarballs: what npm is about
+      # to receive, not the working tree.
+      - name: Run the suites against the packed packages
+        run: bun run smoke
+
       - name: Verify tag matches package version
         if: startsWith(github.ref, 'refs/tags/test-utils-v')
         run: |

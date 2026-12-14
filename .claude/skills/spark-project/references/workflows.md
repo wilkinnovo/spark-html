@@ -161,6 +161,18 @@ root .md besides README that is tracked, because README/website/docs cite
 it. Any re-measure updates benchmarks.md first, prose second; no hand-typed
 perf number anywhere the ledger can be the source.
 
+## Packed smoke test (`bun run smoke`)
+
+`scripts/smoke-packed.mjs` runs every suite of the root chain against the
+PACKED tarballs of all 22 packages (unpacked side by side in a temp folder,
+workspace deps linked to the unpacked copies, tests copied in): only the
+files `files` publishes, the core as its built dist. ~50 s. It first rebuilds
+the dist and FAILS if the committed `packages/spark/dist/*` differed — so a
+core source change must commit the rebuilt dist in the same commit (the
+website, the examples and companion tests all run the dist). Runs as the
+`packed` job of test.yml and as a step of every publish workflow.
+Red-verified: a file dropped from `files`, and a stale dist.
+
 ## Nightly gate watchdog
 
 `speed-gate.yml` runs on a cron, and GitHub delays, drops and (in a quiet
