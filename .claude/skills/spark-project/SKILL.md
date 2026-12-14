@@ -332,9 +332,9 @@ spark-ssr carries the identical function — keep in sync). +45 gz →
 **18,427/18,432 (5 headroom)**, funded partly by trimming the `:attr` error
 message. Test: `test/safe-url.js`. Also: sharp ^0.35.5 (image/manifest
 1.0.1), publish workflows refuse refs other than main/tags, read-only
-`permissions` on the non-publish workflows, dependabot. Deliberately NOT
-changed: esbuild/terser versions (their advisories are about a dev server /
-input sourcemaps we don't use, and a bump moves the measured bytes).
+`permissions` on the non-publish workflows, dependabot. esbuild/terser
+were left alone in that pass; bumped 2026-12-14 to 0.28.2 / 5.51.4 after
+measuring that the built dist is BYTE-IDENTICAL (same md5) under both.
 
 **Core 1.10.3 (2026-12-14) — the two reserved deletions + the loop-row
 literal-src fix, 18,282/18,432 (150 headroom).** A brace-bearing
