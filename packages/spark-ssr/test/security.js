@@ -738,6 +738,69 @@ await test('render: a stored javascript: URL renders empty in bound href/src/act
   });
 });
 
+// ── the scaffolded database blog, end to end ───────────────────────────────
+// 1.7.0 shipped a regression this pins: the template's admin page declares
+// table="users" and reads {session.email}, so the data plan holds a fallback
+// source named `session`. Letting a source replace the ambient turned a
+// signed-out session (null) into an empty row list — truthy — and
+// guard="session" let every visitor into /admin ("Signed in as" nobody,
+// with sign-out and posting dead). An ambient is never a source's to set.
+await test('template: the database blog guards /admin, signs in, posts, and signs out', async () => {
+  const { cpSync } = require('node:fs');
+  const root = mkdtempSync(join(tmpdir(), 'spark-ssr-tpl-'));
+  cpSync(join(import.meta.dir, '../../create-spark-html-app/template-ssr'), root, { recursive: true });
+  await withServer(root, async (B) => {
+    // Signed out — and with a stale/foreign cookie — /admin is the login page.
+    for (const headers of [{}, { cookie: 'spark_session=stale.cookie' }]) {
+      const anon = await fetch(`${B}/admin`, { redirect: 'manual', headers });
+      assert.equal(anon.status, 303, 'signed out → redirected, never rendered');
+      assert.equal(anon.headers.get('location'), '/login');
+    }
+    assert.equal((await fetch(`${B}/__spark/data/admin/index.json`)).status, 401, "the admin page's data is guarded too");
+    // Sign in the way the template's form does (a browser form post).
+    const form = (path, body, cookie) => fetch(B + path, {
+      method: 'POST', redirect: 'manual',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html', origin: B, referer: `${B}/login`, ...(cookie ? { cookie } : {}) },
+      body,
+    });
+    const bad = await form('/api/users?auth', 'email=me%40spark-html.com&password=nope');
+    assert.equal(bad.headers.get('set-cookie'), null, 'a wrong password signs nobody in');
+    const ok = await form('/api/users?auth', 'email=me%40spark-html.com&password=spark&_redirect=%2Fadmin');
+    assert.equal(ok.status, 303);
+    assert.equal(ok.headers.get('location'), '/admin');
+    const cookie = ok.headers.get('set-cookie').split(';')[0];
+    // The admin page knows who is signed in, on the server and for hydration.
+    const admin = await fetch(`${B}/admin`, { headers: { cookie } });
+    assert.equal(admin.status, 200);
+    assert.match(await admin.text(), /Signed in as <strong>me@spark-html\.com<\/strong>/);
+    const data = await (await fetch(`${B}/__spark/data/admin/index.json`, { headers: { cookie } })).json();
+    assert.equal(data.session.email, 'me@spark-html.com', 'the hydrated page gets the real session');
+    assert.ok(data.posts.length >= 1, 'and its own posts');
+    // Post an article the way api_create() does.
+    const made = await jsonPost(`${B}/api/posts`, { slug: 'new-one', title: 'New one', excerpt: '', body: 'x' }, { cookie, origin: B });
+    assert.equal(made.status, 201, 'a signed-in author can post');
+    const after = await (await fetch(`${B}/__spark/data/admin/index.json`, { headers: { cookie } })).json();
+    assert.ok(after.posts.some((p) => p.title === 'New one'), 'the new post is in the list');
+    // Sign out (the template's plain form), then /admin is closed again.
+    const out = await form('/api/logout', '_redirect=%2F', cookie);
+    assert.equal(out.status, 303);
+    assert.match(out.headers.get('set-cookie'), /spark_session=;.*Max-Age=0/);
+    assert.equal((await fetch(`${B}/admin`, { redirect: 'manual' })).status, 303);
+  }, { watch: true });
+});
+
+// A source can never replace an ambient or a route param, whatever the plan holds.
+await test('scope: session / flash / path and route params are never replaced by a planned source', async () => {
+  const root = makeAuthApp();
+  writeFileSync(join(root, 'pages', 'me.html'),
+    '<spark-ssr guard="session" status="403" />\n<spark-ssr table="users" />\n<p id="e">[{session.email}]</p>');
+  await withServer(root, async (B) => {
+    assert.equal((await fetch(`${B}/me`)).status, 403, 'signed out: `session` stays null, the guard refuses');
+    const html = await (await fetch(`${B}/me`, { headers: { cookie: cookieFor({ id: 1, email: 'me@x.com' }) } })).text();
+    assert.ok(html.includes('[me@x.com]'), 'signed in: `session` is the session, not a table row list');
+  });
+});
+
 // ── login limiter ───────────────────────────────────────────────────────────
 await test('login: changing address does not reset the limit for an account; X-Forwarded-For counts only behind a declared proxy', async () => {
   const attempt = (B, ip, email = 'me@x.com') => jsonPost(`${B}/api/users?auth`, { email, password: 'wrong' }, { 'x-forwarded-for': ip });

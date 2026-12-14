@@ -112,7 +112,10 @@ for (const tpl of TEMPLATES) {
         // hydrates as a client component, and the layout's script-less nav gets
         // its props from it (1.9.0 logged "blog is not defined" there). The
         // account is the template's own seed user (seed/users.json).
-        await page.goto(`http://localhost:${tpl.port}/login`, { waitUntil: 'networkidle' });
+        // Signed out, /admin is the login form — never the admin page with an
+        // empty "Signed in as" (spark-ssr 1.7.0 let everyone through here).
+        await page.goto(`http://localhost:${tpl.port}/admin`, { waitUntil: 'networkidle' });
+        expect(new URL(page.url()).pathname).toBe('/login');
         await page.fill('input[name=email]', 'me@spark-html.com');
         await page.fill('input[name=password]', 'spark');
         await page.click('form.login button');
@@ -122,6 +125,15 @@ for (const tpl of TEMPLATES) {
         await expect(page.locator('.links a.on')).toHaveText('Manage');
         await page.waitForTimeout(500); // let hydration finish before reading the console
         expect(sparkErrors).toEqual([]);
+        // The whole signed-in loop: who am I, write a post, sign out.
+        await expect(page.locator('.admin-head strong')).toHaveText('me@spark-html.com');
+        await page.fill('input[placeholder=Title]', 'Written by the e2e');
+        await page.click('text=Save draft');
+        await expect(page.locator('.row strong', { hasText: 'Written by the e2e' })).toBeVisible();
+        await page.click('text=Sign out');
+        await page.waitForURL((u) => u.pathname === '/');
+        await page.goto(`http://localhost:${tpl.port}/admin`, { waitUntil: 'networkidle' });
+        expect(new URL(page.url()).pathname).toBe('/login');
         break;
       case 'ssr-nodb':
         await expect(page.locator('h1')).toContainText('Spark Notes');

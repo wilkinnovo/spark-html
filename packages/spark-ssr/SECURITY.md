@@ -92,6 +92,13 @@ reading the code" is not verification here.
   `guard="owner"`. A guard that depends on a query value reads it through a
   source (`ok = SELECT 1 FROM invites WHERE token = :token`).
 
+- **A source cannot replace an ambient.** `session`, `flash`, `path` and the
+  route params are never set by a data source, even when the page's plan
+  holds a fallback source under the same name. (1.7.0 let one through: a page
+  declaring the auth table planned `session` from it, a signed-out `session`
+  became an empty list, and `guard="session"` passed. Fixed in 1.7.1, pinned
+  by the scaffolded-template test.)
+
 ## Output
 
 - **Text and attribute values are escaped** by the renderer. There is no

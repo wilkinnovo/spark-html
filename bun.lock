@@ -237,7 +237,7 @@
     },
     "packages/spark-ssr": {
       "name": "spark-ssr",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "bin": {
         "spark-ssr": "./bin/cli.js",
       },
