@@ -333,6 +333,20 @@ message. Test: `test/safe-url.js`. Also: sharp ^0.35.5 (image/manifest
 changed: esbuild/terser versions (their advisories are about a dev server /
 input sourcemaps we don't use, and a bump moves the measured bytes).
 
+**spark-ssr 1.7.1 (2026-12-14) — 1.7.0 REGRESSION, same day.** 1.7.0's
+buildScope let a planned source replace an ambient. dataPlan can hold a
+fallback entry named `session` (the ssr template's admin page: table="users"
++ {session.email}); before 1.7.0 the `scope[p.var] !== undefined` check hid
+it because session was already null. With it running, signed-out `session`
+became `[]` (truthy) and guard="session" let every visitor into /admin
+("Signed in as" empty, sign-out and posting dead). Rule now, in buildScope:
+a source never replaces the page script's values, `path`/`flash`/`session`,
+or a route param — only a bare query-string name yields. Lesson: the 1.7.0
+guard tests all used `session && session.is_admin`, which `[]` fails by
+luck; the suite now drives the REAL scaffolded template (security.js
+"template: the database blog…") and e2e/templates.spec.js asserts signed-out
+/admin lands on /login, then posts and signs out.
+
 **1.10.1 (2026-12-14) — a cross-origin import no longer blocks its page.**
 `resolveImports` (index.js) does not await an import whose path is
 `http(s)://…`: the placeholder waits cloaked (walk kind 7 skips it), and when

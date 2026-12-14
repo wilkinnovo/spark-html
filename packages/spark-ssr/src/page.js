@@ -289,8 +289,16 @@ export function makePage(app) {
     // so it must not run here. Its data still comes from the <spark-ssr> blocks.
     const own = pd.code && !shouldHydrate(pd) ? await runPageScript(pd, req) : {};
     Object.assign(scope, own);
+    // What a source may NOT replace: a value the page <script> set, an
+    // ambient, or a route param. The plan can hold a fallback entry under an
+    // ambient's name — a page that declares table="users" and reads
+    // {session.email} plans `session` from that table — and letting it run
+    // turned a signed-out `session` (null) into an empty row list, which is
+    // truthy: guard="session" let everyone in (the 1.7.0 regression). Only a
+    // bare query-string name gives way to its source.
+    const fixed = new Set(['path', 'flash', 'session', ...Object.keys(req.params)]);
     for (const p of pd.plan) {
-      if (own[p.var] !== undefined) continue; // the page <script> won
+      if (own[p.var] !== undefined || fixed.has(p.var)) continue;
       scope[p.var] = await resolveSource(p, req);
     }
     // Relations (§): each="c in post.comments" attaches the child rows onto the
