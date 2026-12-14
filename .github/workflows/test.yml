@@ -33,3 +33,27 @@ jobs:
 
       - name: Test (unit suites, fuzz, size gate, ecosystem check)
         run: bun run test
+
+  # Every suite again, against the packed tarballs of all packages: only the
+  # files npm would publish, the core as its built bundle. Catches a file
+  # missing from "files", a stale dist, and a companion that reads something
+  # the built core no longer has.
+  packed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.4"
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Smoke-test the packed packages
+        run: bun run smoke
