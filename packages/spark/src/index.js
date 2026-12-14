@@ -370,15 +370,12 @@ async function resolveImportNode(node, scope = null) {
     host.__sparkHadSlots = slotted.length > 0; // lets dev HMR skip slotted hosts (full-reload instead)
     host.innerHTML = markup; // markup contains no <script>/<style> now
     // An eager-fetch attr holding raw {expr} hits the network as literal
-    // text (a 404 for /%7Burl%7D) the moment the parser sees it — even
-    // detached. Park the template in the element's plan now, then blank the
+    // text the moment the parser sees it — even detached. Build the
+    // element's plan now: analyzeElement parks the template and drops the
     // attr; the first patch writes the real value.
     for (const n of ['src', 'poster']) {
       for (const el of host.querySelectorAll('[' + n + ']')) {
-        if (el.getAttribute(n)?.includes('{')) {
-          el.__sparkPlan ??= buildElementPlan(el);
-          el.removeAttribute(n);
-        }
+        if (el.getAttribute(n)?.includes('{')) el.__sparkPlan ??= buildElementPlan(el);
       }
     }
 
@@ -1326,6 +1323,12 @@ function analyzeElement(el) {
     if (value.includes('{')) {
       plan.push({ kind: 3, name, tpl: value });
       live = 1;
+      // An eager-fetch attr holding raw {expr} is requested as literal text
+      // (a 404 for /%7Burl%7D) by any copy that reaches the live document
+      // unpatched: an import's fresh markup, the pristine chunk fragment of
+      // a 64-row create, the idle warm-up's rows. The template is parked in
+      // the plan above, so drop the attr; the first patch writes the value.
+      if (/^(src|poster)$/.test(name)) el.removeAttribute(name);
     }
   }
   // Strip handler attributes here, not in wireElement: on a loop TEMPLATE
