@@ -32,6 +32,7 @@ export default defineConfig({
         { name: 'templates', testMatch: 'templates.spec.js', use: { ...devices['Desktop Chrome'] } },
         { name: 'relocation', testMatch: 'relocation.spec.js', use: { ...devices['Desktop Chrome'] } },
         { name: 'corpus', testMatch: 'corpus.spec.js', use: { ...devices['Desktop Chrome'] } },
+        { name: 'examples', testMatch: 'examples.spec.js', use: { ...devices['Desktop Chrome'] } },
       ],
   // The website is only needed by the Chromium site spec.
   ...(ENGINE ? {} : {
