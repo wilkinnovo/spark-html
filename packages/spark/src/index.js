@@ -643,17 +643,13 @@ export function withSink(node, fn, a, b) {
   const prev = capture.sink;
   let set = node.__sparkReadKeys;
   if (set == null) set = new Set();
-  const beforeSize = set.size;
   capture.sink = set;
   try {
     return fn(a, b);
   } finally {
     capture.sink = prev;
-    // Invariant: dep sets must never shrink (the 0.27.14 lesson).
-    // If this fires, something cleared or deleted from a withSink set.
-    if (!isPrerender() && set.size < beforeSize) {
-      console.error(`[spark] invariant: dep set shrank on ${node.tagName || '$:stmt'} — ${beforeSize}→${set.size}.`);
-    }
+    // Dep sets never shrink (the 0.27.14 lesson): nothing here may clear or
+    // delete from `set`. test/fuzz.js checks it after every mutation.
     // Propagate to an enclosing block so a nested loop's deps count for the
     // outer one too.
     spill(set, prev);
