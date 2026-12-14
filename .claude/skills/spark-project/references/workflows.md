@@ -161,6 +161,16 @@ root .md besides README that is tracked, because README/website/docs cite
 it. Any re-measure updates benchmarks.md first, prose second; no hand-typed
 perf number anywhere the ledger can be the source.
 
+## Nightly gate watchdog
+
+`speed-gate.yml` runs on a cron, and GitHub delays, drops and (in a quiet
+repo) turns off scheduled runs: Dec 5 to 13, 2026 it did not run and nothing
+said so (the runs before that had drifted from 8 h late to 23 h late).
+`speed-gate-watchdog.yml` runs on every push to main: if the gate has no
+finished run in 72 h it starts one and leaves a warning; if the gate is
+disabled the watchdog FAILS and names the fix (Actions tab → speed-gate →
+Enable workflow).
+
 ## Release (per spark-release-checklist)
 
 0. **Before tagging, run a CLEAN-INSTALL check** — a stale nested copy can
@@ -194,6 +204,29 @@ perf number anywhere the ledger can be the source.
    force-push it alone (a tag update re-triggers the workflow).
 7. No AI co-author trailers in commits, no "Generated with" lines in PRs
    (repo owner's global rule).
+8. **CHANGELOG.md is part of the bump** (since 2026-12-14). Add
+   `## <package> <version> (<date>)` with what changed for a user;
+   `ecosystem-check` fails without it. Each publish workflow has a second
+   job, `release`, that runs `scripts/github-release.mjs <dir> <prefix>`
+   after a successful publish: it creates the GitHub Release and the tag
+   `<prefix><version>` on the published commit, with that section as the
+   text. A tag made by the workflow's own token starts no workflow, so this
+   is safe; a tag pushed BY HAND for a version that is already on npm still
+   re-runs a publish that fails on "version exists" — don't.
+9. **Publishing by dispatch is the normal path now**: run the package's
+   publish workflow on `main` (`gh api -X POST
+   repos/wilkinnovo/spark-html/actions/workflows/<file>/dispatches -f
+   ref=main`); it refuses any other branch. Tag pushes still work.
+10. **npm trusted publishing**: the workflows are ready (`id-token: write`,
+   `scripts/npm-version-check.mjs`); the registry side is one
+   `npm trust github …` per package, scripted in
+   `scripts/trust-publishers.sh`. A new entry EXPIRES unless the package
+   publishes through it within 2 days, so set a package up right before its
+   release. `NODE_AUTH_TOKEN` stays as the fallback until every package has
+   moved, then the `NPM_TOKEN` secret goes.
+11. Every `uses:` in a workflow is pinned to a 40-character commit SHA with
+   the version in a trailing comment (`ecosystem-check` enforces it);
+   Dependabot keeps the pins current.
 
 ## Dev servers
 

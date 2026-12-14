@@ -16,10 +16,15 @@
  *      line) matches exactly the names recorded in V1-API-FREEZE.md — a
  *      rename/removal is a breaking change and must fail this before it can
  *      ship as an accident.
+ *   6. every package's current version has a section in CHANGELOG.md (the
+ *      publish workflows turn that section into the GitHub Release).
+ *   7. every action a workflow uses is pinned to a full commit SHA, never a
+ *      tag that its owner can move.
  */
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { notesFor } from './changelog.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const errors = [];
@@ -83,6 +88,21 @@ for (const name of pkgDirs) {
   for (const field of ['license', 'repository']) {
     if (!pkg[field]) errors.push(`${name}: package.json missing "${field}"`);
   }
+
+  // 6. the version about to be published is written up.
+  if (notesFor(pkg.name, pkg.version) === null) {
+    errors.push(`${name}: CHANGELOG.md has no "## ${pkg.name} ${pkg.version} (<date>)" section — add one that says what changed for a user`);
+  }
+}
+
+// 7. actions pinned by commit SHA.
+const wfDir = join(ROOT, '.github/workflows');
+for (const wf of readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f))) {
+  for (const m of readFileSync(join(wfDir, wf), 'utf8').matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)) {
+    if (!m[1].startsWith('./') && !/@[0-9a-f]{40}$/.test(m[1])) {
+      errors.push(`${wf}: "uses: ${m[1]}" is not pinned to a commit SHA — write owner/action@<40-character sha> # vX.Y.Z`);
+    }
+  }
 }
 
 // 5. core API-surface snapshot vs V1-API-FREEZE.md.
@@ -117,4 +137,4 @@ if (errors.length) {
   console.error(`\n${errors.length} issue(s).\n`);
   process.exit(1);
 }
-console.log(`✅ ecosystem-check: ${pkgDirs.length} packages, core export surface matches V1-API-FREEZE.md`);
+console.log(`✅ ecosystem-check: ${pkgDirs.length} packages, core export surface matches V1-API-FREEZE.md, changelog and action pins complete`);

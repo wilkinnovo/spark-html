@@ -9,13 +9,16 @@ dist
 !packages/spark/dist/**
 
 # Root .md files (except README.md; benchmarks.md, the committed perf
-# ledger the website/docs cite; and V1-API-FREEZE.md, the API contract
-# ecosystem-check.mjs enforces — a clean checkout must carry both) —
-# design notes, not public docs
+# ledger the website/docs cite; V1-API-FREEZE.md, the API contract
+# ecosystem-check.mjs enforces; CHANGELOG.md, which the release job reads;
+# and SECURITY.md, the reporting policy GitHub shows — a clean checkout must
+# carry all of them) — design notes, not public docs
 /*.md
 !/README.md
 !/benchmarks.md
 !/V1-API-FREEZE.md
+!/CHANGELOG.md
+!/SECURITY.md
 
 # Playwright e2e artifacts
 test-results

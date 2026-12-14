@@ -305,6 +305,11 @@ bun run e2e      # Playwright tests
 If you've built something with Spark, open a PR to add it to the
 [showcase](https://spark-html.dev/showcase).
 
+## Changelog
+
+[CHANGELOG.md](CHANGELOG.md) lists every published version of every package.
+Each one is also a [GitHub Release](https://github.com/wilkinnovo/spark-html/releases).
+
 ## License
 
 MIT
