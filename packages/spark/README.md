@@ -16,7 +16,7 @@ virtual DOM and no build step.
 </style>
 ```
 
-The runtime is 17.95 kB gzipped and has no dependencies.
+The runtime is 18.00 kB gzipped and has no dependencies.
 
 ---
 

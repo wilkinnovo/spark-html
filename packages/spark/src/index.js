@@ -1483,6 +1483,15 @@ function buildElementPlan(el) {
 }
 
 const BOOL_ATTRS = /^(?:disabled|checked|selected|readonly|required|multiple|hidden|open)$/;
+// A BOUND url attribute never carries script: `href="{user.site}"` holding a
+// stored `javascript:…` would run in our origin on a click — it renders
+// empty instead. The browser drops control characters and spaces before it
+// reads the scheme, so the test does too. One regex over name + value (the
+// cheapest form under the gzip ceiling); a literal href in the markup is the
+// author's own and is never touched. Mirrored in spark-ssr render.js
+// (safeUrl) — keep the two in sync.
+const safeUrl = (name, v) =>
+  /(href|src|action)javascript:/i.test(name + v.replace(/[\0- ]/g, '')) ? '' : v;
 
 function runElementPlan(el, scope) {
   for (const op of el.__sparkPlan) {
@@ -1514,7 +1523,7 @@ function runElementPlan(el, scope) {
         // may still need to read it) but tell the consumer once.
         warnOnce(
           `attr:${op.name}=${op.expr}`,
-          `[spark] Error in :${op.realAttr}="${op.expr}" — ${e.message}. (Attribute left unchanged.)`,
+          `[spark] Error in :${op.realAttr}="${op.expr}" — ${e.message}. Attribute unchanged.`,
         );
         continue;
       }
@@ -1530,7 +1539,7 @@ function runElementPlan(el, scope) {
            (!result && BOOL_ATTRS.test(op.realAttr))) && sc === undefined) {
         result ? el.setAttribute(op.realAttr, '') : el.removeAttribute(op.realAttr);
       } else {
-        let str = String(result ?? '');
+        let str = safeUrl(op.realAttr, String(result ?? ''));
         // `:class` merges with the captured static class.
         if (sc !== undefined) {
           str = (sc + ' ' + str).trim();
@@ -1543,7 +1552,7 @@ function runElementPlan(el, scope) {
         if ((el.getAttribute(op.realAttr) ?? '') !== str) el.setAttribute(op.realAttr, str);
       }
     } else {
-      const next = interpolate(op.tpl, scope);
+      const next = safeUrl(op.name, interpolate(op.tpl, scope));
       if ((el.getAttribute(op.name) ?? '') !== next) el.setAttribute(op.name, next);
       // The value PROPERTY diverges from the attribute once the user has
       // typed — sync it independently so programmatic clears reach the UI.

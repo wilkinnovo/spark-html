@@ -104,6 +104,9 @@ bun add -d spark-html-bun</pre>
     </table>
     <p class="note">Loops go on <code>&lt;template&gt;</code> so they're valid HTML anywhere, including inside <code>&lt;ul&gt;</code> and <code>&lt;table&gt;</code>. Loops update existing rows instead of rebuilding them, so rows keep their DOM nodes (and focus, scroll position and CSS transitions). That means a <code>bind:value</code> input inside a loop is safe. Add <code>key="…"</code> when items can reorder, so nodes follow their item.</p>
 
+    <h3 id="safe-output">Values are data, not markup</h3>
+    <p>A value shown with <code>{…}</code> is written as text, and a bound attribute is set as a value, so what a user typed can't become HTML or break out of an attribute. There is no raw-HTML binding. One more rule covers links: a bound <code>href</code>, <code>src</code>, <code>action</code> or <code>formaction</code> whose value is a <code>javascript:</code> URL renders empty, so <code>&lt;a href="{user.site}"&gt;</code> is safe to write (since 1.10.2; spark-ssr applies the same rule on the server). A literal <code>href</code> in your own markup is left alone. What stays your job: a user's value used as an <code>import</code> path, or pasted into an inline handler or <code>style</code>, is code, so check it first.</p>
+
     <h3 id="literal-braces">Literal braces</h3>
     <p>Spark reads <code>{…}</code> in any text as an expression. To show a literal brace, escape it with a backslash: <code>\{</code> and <code>\}</code>.</p>
     <pre spark-ignore>&lt;p&gt;press \{enter\} to submit&lt;/p&gt;   &lt;!-- renders: press {enter} to submit --&gt;</pre>
