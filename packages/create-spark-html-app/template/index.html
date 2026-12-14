@@ -9,6 +9,8 @@
   </head>
   <body>
     <div import="components/hero"></div>
-    <script type="module" src="/src/main.js"></script>
+    <!-- async: the app starts as soon as this file arrives, without waiting
+         for the stylesheet. mount() itself waits for the page to be parsed. -->
+    <script type="module" async src="/src/main.js"></script>
   </body>
 </html>

@@ -336,6 +336,22 @@ message. Test: `test/safe-url.js`. Also: sharp ^0.35.5 (image/manifest
 were left alone in that pass; bumped 2026-12-14 to 0.28.2 / 5.51.4 after
 measuring that the built dist is BYTE-IDENTICAL (same md5) under both.
 
+**First paint (2026-12-14) — the instrument and two non-core wins.**
+`bench/first-paint/run.mjs` (30 cold loads/page, rotated, paired 95% CI,
+`--latency`, `--against <ver>`) replaces single-sample fp reads; result
+block in benchmarks.md. Findings: on localhost spark paints ~20 ms after
+vanilla (runtime compile + mount + one frame) and nothing outside the core
+moves that; on a network the gap was one round trip per component nesting
+level. spark-html-bun 1.2.0 `componentPreloads` (build only; static
+`import=` outside any `<template>`, followed through nested components, max
+16, `preload:false` opts out) emits `<link rel="preload" as="fetch"
+crossorigin>` — the runtime's fetch reuses it (same URL + mode; a URL that
+differs by escaping, e.g. `@` vs `%40`, silently misses). `async` on the
+page's module script (client template, create-app 1.2.1) lets it run before
+the stylesheets finish — `mount()` already waits for DOMContentLoaded — and
+brings fp level with vanilla at 40/100 ms latency. Not auto-added by the
+build: it changes execution order for pages with several scripts.
+
 **Core 1.10.3 (2026-12-14) — the two reserved deletions + the loop-row
 literal-src fix, 18,282/18,432 (150 headroom).** A brace-bearing
 `src`/`poster` is now dropped in `analyzeElement` (it used to be dropped only

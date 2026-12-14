@@ -100,6 +100,32 @@ at the bottom before citing these numbers anywhere external.
 > run+clear 2.17–2.18) sit inside the bands eleven 1.8.2 nightlies drew
 > (1.72–1.83 and 2.12–2.21). No memory-touching change shipped in 1.9.
 
+> **2026-12-14 — first paint, measured properly, and two wins outside the
+> core.** `bench/first-paint/run.mjs` is now the first-paint instrument: the
+> benchmark app and the benchmark's vanilla page, 30 cold loads each, fresh
+> context per load, order rotated every round, paired difference with a 95%
+> interval, and an optional delay on every response (`--latency`). Run in a
+> 2-core headless sandbox, core 1.10.3, first paint minus vanilla:
+>
+> | every response delayed by | as written (no preload) | `spark build` (components preloaded) | + `async` module script |
+> |---|---|---|---|
+> | 0 ms | +19.9 ms (17.4 … 22.4) | +20.5 ms (16.8 … 24.3) | +21.6 ms (18.4 … 24.8) |
+> | 40 ms | +49.7 ms (46.6 … 52.9) | +13.9 ms (10.7 … 17.1) | +5.3 ms (0.1 … 10.6) |
+> | 100 ms | +113.6 ms (110.4 … 116.8) | +18.8 ms (15.0 … 22.6) | +3.1 ms (−0.8 … 6.9) |
+>
+> What it says. (1) On a local server the gap is about 20 ms and nothing
+> moves it: that is the runtime being compiled and the app mounted, then the
+> next frame. The krausest first-paint row is measured this way, so it does
+> not change. (2) On a network the gap used to grow by one round trip per
+> level of component nesting. spark-html-bun 1.2.0 preloads the components a
+> page is certain to need, which removes those round trips. (3) A module
+> script waits for every stylesheet before it runs; with `async` it runs when
+> it arrives, the DOM is ready before the CSS lands, and first paint is level
+> with vanilla. Neither costs a core byte. Release A/B at 40 ms, same
+> harness: 1.10.3 − published 1.10.2 = −0.1 ms (−4.1 … +3.9), no change.
+> Absolute values and ratios from this sandbox are its own regime and are not
+> claims; the differences are.
+
 > **2026-12-13 — spark-html 1.9.0 and 1.9.1: re-checked, NOT a definitive.**
 > 1.9 is a correctness release with no performance work, and it shipped
 > without a windowed definitive: every published number (README, docs,
