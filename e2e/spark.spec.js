@@ -129,3 +129,23 @@ test('sidebar rail never swallows clicks on the page', async ({ page }) => {
     await expect(page.locator('.lesson-title')).toHaveText((await btn.textContent()).trim());
   }
 });
+
+// The home page imports one component from a CDN. While that host is slow or
+// unreachable the page around it must still render and stay usable: before
+// 1.10.1 the home route stayed blank after a client-side navigation for as
+// long as the CDN took, and on first load nothing booted at all.
+test('an unreachable CDN import never blanks the page', async ({ page }) => {
+  await page.route('**cdn.jsdelivr.net/**', () => {}); // never answers
+  await page.goto('/docs');
+  await expect(page.locator('main.routes h1').first()).toBeVisible();
+  await page.locator('nav.rail a[href="/"]').click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('main.routes .fp-title')).toBeVisible({ timeout: 3000 });
+  // first load: the app still boots and routes client-side
+  await page.goto('/');
+  await page.evaluate(() => { window.__sameDoc = true; });
+  await page.locator('nav.rail a[href="/docs"]').click();
+  await expect(page).toHaveURL(/\/docs$/);
+  await expect(page.locator('main.routes #perf')).toBeAttached({ timeout: 3000 });
+  expect(await page.evaluate(() => window.__sameDoc)).toBe(true);
+});

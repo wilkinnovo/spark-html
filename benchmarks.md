@@ -1,6 +1,6 @@
 # spark-html vs. js-framework-benchmark (krausest)
 
-Date: 2026-12-13 (1.9.1 definitive; 1.9.0 / 1.9.1 CI gate and first-paint A/B) / 2026-07-11 (1.7.0, 1.6.0) / 2026-07-10 (1.5.0, 1.4.0) / 2026-07-09 (1.2.0) / 2026-07-08 (1.1.0).
+Date: 2026-12-13 (1.10.0 and 1.9.1 definitives; 1.9.0 / 1.9.1 CI gate and first-paint A/B) / 2026-07-11 (1.7.0, 1.6.0) / 2026-07-10 (1.5.0, 1.4.0) / 2026-07-09 (1.2.0) / 2026-07-08 (1.1.0).
 Local paired runs; the upstream submission is PR #2048 (open) — see caveats
 at the bottom before citing these numbers anywhere external.
 
@@ -18,7 +18,37 @@ at the bottom before citing these numbers anywhere external.
 > unaffected by all of this: it transfers cleanly across environments
 > (CI: 1.507–1.515 vs 1.496; nightly gate holds it at ≤1.65×).
 
-> **CURRENT — spark-html 1.9.1 definitive (2026-12-13; no speed program).**
+> **CURRENT — spark-html 1.10.0 definitive (2026-12-13; no speed program).**
+> 1.10.0 changes when a component's props become visible (a boot-order
+> change), so the owner re-ran the definitive on the system of the 1.9.1
+> block below: paired vanilla+spark in one session, **count=25, windowed**.
+> The vanilla control agrees with that block (create10k 902.6 vs 905.2), so
+> the two blocks compare directly.
+>
+> | Test | vanilla (ms) | spark (ms) | ratio |
+> |---|---:|---:|---:|
+> | create 1,000 | 83.1 | 106.1 | 1.28× |
+> | replace 1,000 | 92.8 | 113.8 | 1.23× |
+> | update 10th (×16) | 41.9 | 49.5 | 1.18× |
+> | select row | 13.6 | 12.4 | **0.91×** |
+> | swap rows | 49.4 | 64.4 | 1.30× |
+> | remove one | 47.0 | 52.3 | 1.11× |
+> | create 10,000 | 902.6 | 1085.8 | 1.20× |
+> | append 1,000 | 94.5 | 122.0 | 1.29× |
+> | clear | 29.6 | 32.6 | 1.10× |
+> | **CPU geomean (01–09)** | | | **1.172×** |
+> | ready memory | 0.6 | 1.0 | 1.81× |
+> | run memory | 1.9 | 2.7 | 1.46× |
+> | run+clear memory | 0.7 | 1.4 | 2.18× |
+> | size uncompressed / compressed (KB) | 11.3 / 2.5 | 52.4 / 18.0 | 4.64× / 7.20× |
+> | first paint | 127.4 | 250.0 | 1.96× (single sample — NOT a claim) |
+>
+> **CPU geomean 1.172× against 1.170× at 1.9.1: no change.** Per-op
+> differences (append 1.25 → 1.29, create10k 1.18 → 1.20, select 0.95 → 0.91)
+> are inside the usual run wobble. Memory is unchanged. The props change
+> costs nothing measurable on this benchmark, which has one component.
+>
+> **PREVIOUS — spark-html 1.9.1 definitive (2026-12-13; no speed program).**
 > 1.9.0 and 1.9.1 are correctness releases and nothing in them aimed at
 > speed. The owner ran a definitive after the release so that the published
 > tables describe the shipped version: paired vanilla+spark in one session,

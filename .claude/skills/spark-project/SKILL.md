@@ -300,6 +300,20 @@ core budget. Still open: a shared (multi-instance) limiter is a
 `middleware.html` job by design; authored `api/` endpoints have open shapes
 in OpenAPI.
 
+**1.10.1 (2026-12-14) — a cross-origin import no longer blocks its page.**
+`resolveImports` (index.js) does not await an import whose path is
+`http(s)://…`: the placeholder waits cloaked (walk kind 7 skips it), and when
+the fetch lands the host is placed and, if its owner has booted, booted there
+plus `scheduleRerender`. The prerenderer still awaits. Before this, a
+component was placed only after EVERY nested import resolved
+(`await Promise.all([...inSlots, resolveImports(host)])`), so the site's one
+jsdelivr import (home.html URL-import tab) left `/` blank after a client
+navigation for as long as the CDN took, and on first load kept `mount()`
+from booting anything. Present since long before 1.10 (same on 1.9.1). Test:
+`test/remote-import.js`. gzip 18,382/18,432 (50 headroom). The 1.10.0
+definitive (owner, same system as 1.9.1): CPU geomean 1.172×, run memory
+1.46× — no change; published tables carry it.
+
 **1.10 (2026-12-13) — the three items 1.9 deferred, decided and landed:**
 (1) CORE 1.10.0 — props are visible WHILE the child's script runs (was the
 "Props are applied after the script runs" limit, corpus `hn-…`). Two parts,
