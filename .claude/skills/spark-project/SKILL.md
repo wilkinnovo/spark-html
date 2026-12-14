@@ -333,6 +333,16 @@ message. Test: `test/safe-url.js`. Also: sharp ^0.35.5 (image/manifest
 changed: esbuild/terser versions (their advisories are about a dev server /
 input sourcemaps we don't use, and a bump moves the measured bytes).
 
+**Core 1.10.3 (2026-12-14) — the two reserved deletions, 18,269/18,432
+(163 headroom).** No behavior a documented page relies on changed. (1) The
+undocumented legacy inline-component form is gone: an element is a component
+only through `import=` / `component()` (`isSparkComponent` no longer scans
+children for `<script>`/`<style>`, `bootComponent` no longer reads
+`:scope > script|style`) — −94 gz. (2) The "dep set shrank" console.error in
+`withSink` moved out of the runtime into `test/fuzz.js` (`depSetShrank`,
+checked after every mutation; red-verified by adding `set.clear()`) — −64 gz.
+The headroom is for FIXES; the 25-byte rule and delete-to-fund still apply.
+
 **spark-ssr 1.7.1 (2026-12-14) — 1.7.0 REGRESSION, same day.** 1.7.0's
 buildScope let a planned source replace an ambient. dataPlan can hold a
 fallback entry named `session` (the ssr template's admin page: table="users"

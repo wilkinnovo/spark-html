@@ -51,6 +51,23 @@ function walk(el, parts) {
   }
 }
 
+// Dep sets only grow (the 0.27.14 lesson): a recorded dependency that is
+// dropped makes a later change skip the node for good. The runtime used to
+// carry this check itself (61 gzip bytes); nothing in the core removes from a
+// set, so it lives here, where a core edit that starts to would be caught.
+// Returns the first node whose set got smaller since the last call, if any.
+function depSetShrank(root, sizes) {
+  let bad = null;
+  (function visit(node) {
+    const set = node.__sparkReadKeys;
+    const size = set ? set.size : 0;
+    if (size < (sizes.get(node) || 0) && !bad) bad = `${node.nodeName} ${sizes.get(node)}→${size}`;
+    sizes.set(node, size);
+    for (const c of node.childNodes || []) visit(c);
+  })(root);
+  return bad;
+}
+
 function setScopeVar(el, name, val) {
   if (el.__sparkScope) el.__sparkScope[name] = val;
 }
@@ -599,6 +616,8 @@ async function runScenario(rng, seed, id) {
 
   // Apply mutations
   const log = [];
+  const depSizes = new Map();
+  depSetShrank(body, depSizes);
   const nMutations = Math.floor(rng() * 5) + 1;
   for (let m = 0; m < nMutations; m++) {
     const mut = pick(rng, mutators);
@@ -606,6 +625,8 @@ async function runScenario(rng, seed, id) {
     log.push(mut.desc + ' ' + JSON.stringify(result));
     for (const [k, v] of Object.entries(result)) state[k] = v;
     await new Promise(r => setTimeout(r, 5));
+    const shrank = depSetShrank(body, depSizes);
+    if (shrank) return { ok: false, error: `dep set shrank on ${shrank}`, seed, id, state, log };
   }
 
   const root = body.querySelector(`[name="${name}"]`);
@@ -666,6 +687,7 @@ for (let i = 0; i < NUM; i++) {
     else {
       failed++;
       console.log(`\n  ❌ ${i} (seed=${seed})`);
+      if (r.error) console.log(`  ${r.error}`);
       console.log(`  patched: ${r.patched}`);
       console.log(`  fresh:   ${r.fresh}`);
       console.log(`  mutations: ${r.log.join(', ')}`);

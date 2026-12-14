@@ -410,11 +410,6 @@ export function isSparkComponent(el) {
   if (el.__sparkScriptSrc !== undefined) return true;   // SFC source attached
   if (el.__sparkStyleSrc !== undefined) return true;
   if (el.__sparkNotComp) return false;                  // cached negative (form field)
-  if (el.childNodes) {                                  // legacy inline component
-    for (const c of el.childNodes) {
-      if (c.nodeType === ELEMENT_NODE && (c.tagName === 'SCRIPT' || c.tagName === 'STYLE')) return true;
-    }
-  }
   // A form field's native name= never becomes a component; don't re-scan its
   // children on every patch. (A genuine component acquires one of the markers
   // above BEFORE it's ever walked, so caching the negative is safe.)
@@ -434,21 +429,9 @@ export function bootComponent(el) {
   // leave every later component unbooted (a blank page). Contain it instead —
   // this component degrades, siblings boot, and it's revealed (never cloaked).
   try {
-    // Script/style come from the SFC parser (preferred), or fall back to
-    // legacy DOM children for old-style wrapped components.
-    let scriptSrc = el.__sparkScriptSrc || '';
-    let styleSrc = el.__sparkStyleSrc || '';
-
-    const domScript = el.querySelector(':scope > script');
-    const domStyle = el.querySelector(':scope > style');
-    if (domScript) {
-      scriptSrc = scriptSrc || domScript.textContent;
-      domScript.remove();
-    }
-    if (domStyle) {
-      styleSrc = styleSrc || domStyle.textContent;
-      domStyle.remove();
-    }
+    // Script/style come from the SFC parser.
+    const scriptSrc = el.__sparkScriptSrc || '';
+    const styleSrc = el.__sparkStyleSrc || '';
 
     if (styleSrc) {
       if (tag && !document.querySelector(`style[data-spark="${tag}"]`)) {
