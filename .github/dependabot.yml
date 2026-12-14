@@ -1,0 +1,14 @@
+# Keeps the two supply chains this repo depends on current: the GitHub
+# Actions the release workflows run, and the npm packages the workspaces
+# install. Security advisories open their own PRs regardless of schedule.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
