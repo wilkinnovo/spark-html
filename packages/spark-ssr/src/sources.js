@@ -14,6 +14,7 @@ import { join, resolve, basename, extname } from 'node:path';
 import { statSync, existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { inside } from './static.js';
 
 // ── URL source ─────────────────────────────────────────────────────────
 // `:param` interpolates from the request (path params, then query), URL-encoded.
@@ -124,7 +125,7 @@ export async function globSource(pattern, root) {
 // edits take effect without a restart.
 export async function moduleSource(spec, root, req, db, { watch = true } = {}) {
   const file = resolve(root, String(spec).replace(/^\.\//, ''));
-  if (!file.startsWith(root) || !existsSync(file)) return null;
+  if (!inside(root, file) || !existsSync(file)) return null;
   const bust = watch ? '?v=' + statSync(file).mtimeMs : '';
   const mod = await import(pathToFileURL(file).href + bust);
   const fn = mod.default;

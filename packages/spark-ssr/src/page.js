@@ -17,6 +17,7 @@ import { singular } from './parse.js';
 import { readFlash, FLASH_COOKIE } from './session.js';
 import { escapeHtml } from './screens.js';
 import { makeCachePolicy } from './cache.js';
+import { inside } from './static.js';
 import { renderHead } from 'spark-html-head/ssr';
 
 const AsyncFunction = (async () => {}).constructor;
@@ -84,7 +85,7 @@ export function makePage(app) {
       return import(pathToFileURL(file).href);
     }
     if (!file || !existsSync(file)) throw new Error(`page <script> imports "${spec}", which is not a file under public/ or the project root`);
-    if (!resolve(file).startsWith(root)) throw new Error(`page <script> imports "${spec}", which is outside the project`);
+    if (!inside(root, resolve(file))) throw new Error(`page <script> imports "${spec}", which is outside the project`);
     return import(pathToFileURL(file).href + (live ? '?v=' + statSync(file).mtimeMs : ''));
   }
 
@@ -277,13 +278,19 @@ export function makePage(app) {
     // `path`, `session` and `flash` are ambient — no query declares them. The
     // layout reads {session} for the signed-in user and {flash} (or the
     // <spark-flash> toast) for the one-shot message from the last redirect.
-    const scope = { path: req.path, flash: readFlash(req.headers.cookie, secret), ...req.query, ...req.params, session: req.session };
+    // Request input goes in FIRST: a query key or route param is the weakest
+    // name in scope. It must never shadow an ambient (`?session=`, `?flash=`,
+    // `?path=`) or a declared source — `?owner=1` used to satisfy
+    // guard="owner" without the `owner` query ever running.
+    const scope = { ...req.query, ...req.params, path: req.path, flash: readFlash(req.headers.cookie, secret), session: req.session };
+    const typed = Object.keys(req.query).filter((k) => !(k in req.params));
     // A page's <script> runs on the server (the escape hatch) UNLESS the page
     // hydrates — then it's the client component's script (handlers, not data),
     // so it must not run here. Its data still comes from the <spark-ssr> blocks.
-    if (pd.code && !shouldHydrate(pd)) Object.assign(scope, await runPageScript(pd, req));
+    const own = pd.code && !shouldHydrate(pd) ? await runPageScript(pd, req) : {};
+    Object.assign(scope, own);
     for (const p of pd.plan) {
-      if (scope[p.var] !== undefined) continue; // the page <script> won
+      if (own[p.var] !== undefined) continue; // the page <script> won
       scope[p.var] = await resolveSource(p, req);
     }
     // Relations (§): each="c in post.comments" attaches the child rows onto the
@@ -311,6 +318,9 @@ export function makePage(app) {
       } catch { byId = new Map(); }
       for (const o of targets) o[r.rel] = byId.get(o.id) || [];
     }
+    // The names that are STILL nothing but a query-string value — what a
+    // guard must not be able to read (failedGuard).
+    Object.defineProperty(scope, '__typed', { value: typed.filter((k) => scope[k] === req.query[k]) });
     return scope;
   }
 
@@ -322,6 +332,39 @@ export function makePage(app) {
     return '<div style="position:fixed;bottom:0;left:0;right:0;background:#7c2d12;color:#fed7aa;'
       + 'font:13px/1.6 monospace;padding:8px 14px;z-index:99999">'
       + `spark-ssr: this page reads ${items} but no source provides it</div>`;
+  }
+
+  // The first guard block this request does not satisfy, or null. ONE check
+  // for every door into a page's data: the rendered page (servePage), its
+  // hydration data (/__spark/data), its client component (/__spark/page) and
+  // its api-mode JSON all call this — a guard that only covered the HTML let
+  // an anonymous caller read an admin page's rows from the data endpoint.
+  //
+  // A guard is evaluated WITHOUT the bare query-string names: a guard that
+  // names something the page never resolved (`guard="owner"`, `guard="ok"`)
+  // would otherwise be satisfied by typing `?owner=1`. Route params, the
+  // session, the page <script> and every declared source remain visible; a
+  // guard that depends on a query value reads it through a source
+  // (`ok = SELECT 1 FROM invites WHERE token = :token`).
+  function failedGuard(pd, scope) {
+    let g = null;
+    for (const b of pd.blocks) {
+      if (!b.guard) continue;
+      if (!g) { g = { ...scope }; for (const k of scope.__typed || []) delete g[k]; }
+      if (!evalExpr(b.guard, g)) return b;
+    }
+    return null;
+  }
+  // The same check for the non-HTML doors: null when the caller may read the
+  // page, else the JSON refusal (401 anonymous, the guard's status or 403).
+  async function guardJson(pd, req) {
+    if (!pd.blocks.some((b) => b.guard)) return null;
+    const denied = failedGuard(pd, await buildScope(pd, req));
+    if (!denied) return null;
+    const status = denied.status || (req.session ? 403 : 401);
+    return new Response(JSON.stringify({ error: status === 401 ? 'unauthorized' : 'forbidden' }), {
+      status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+    });
   }
 
   // Full-page response cache policy → src/cache.js (pageCacheTtl /
@@ -350,15 +393,13 @@ export function makePage(app) {
     // With auth configured, a bare `guard="session"` (no redirect, no status)
     // defaults to sending the visitor to /login with a ?next back to here —
     // the built-in login form returns them once they sign in.
-    for (const b of pd.blocks) {
-      if (!b.guard) continue;
-      if (!evalExpr(b.guard, scope)) {
-        if (b.redirect) return new Response(null, { status: 303, headers: { location: b.redirect } });
-        if (config.auth && !b.status) {
-          return new Response(null, { status: 303, headers: { location: '/login?next=' + encodeURIComponent(req.path) } });
-        }
-        return app.errorPage(b.status || 403);
+    const denied = failedGuard(pd, scope);
+    if (denied) {
+      if (denied.redirect) return new Response(null, { status: 303, headers: { location: denied.redirect } });
+      if (config.auth && !denied.status) {
+        return new Response(null, { status: 303, headers: { location: '/login?next=' + encodeURIComponent(req.path) } });
       }
+      return app.errorPage(denied.status || 403);
     }
 
     // Auto-404 (§3): a dynamic [param] page that looks up one row and finds
@@ -544,5 +585,5 @@ export function makePage(app) {
   }
 
 
-  return { servePage, resolveSource, shouldHydrate };
+  return { servePage, resolveSource, shouldHydrate, guardJson };
 }

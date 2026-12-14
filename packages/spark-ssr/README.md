@@ -575,21 +575,39 @@ matters as much as features here. The details are in
 [`SECURITY.md`](SECURITY.md), and each protection has a test in
 `test/security.js` that fails if it's removed:
 
-- Sessions are HMAC-signed, `HttpOnly; SameSite=Lax`, and checked with
-  `timingSafeEqual`. `Secure` is added over HTTPS (based on a trusted
-  `X-Forwarded-Proto`). In production, the server won't start if `auth` is
-  set up without `auth.secret`.
-- No open redirects or header injection: `_redirect` and `?next` must stay
-  on the same origin (no `//host`, no CRLF).
+- Sessions are HMAC-signed, `HttpOnly; SameSite=Lax`, checked with
+  `timingSafeEqual`, and expire (`auth.maxAge`, default 30 days). `Secure` is
+  added over HTTPS. In production, the server won't start if `auth` is set up
+  without `auth.secret`.
+- A `guard` covers the page, its hydration data and its api-mode JSON, and
+  can't be satisfied from the query string.
+- Roles (`is_admin`, `role`) can't be set by a signup or a self-edit, and
+  password hashes never leave the auth table.
+- Cross-origin writes that carry the session cookie are refused (`403`).
+- Every response is `nosniff`, `X-Frame-Options: SAMEORIGIN`, with a
+  referrer policy, and HSTS over HTTPS. `"headers"` in spark.json adds a CSP.
+- No open redirects or header injection: `_redirect`, `?next` and the
+  referer must stay on the same origin (no `//host`, no CRLF).
+- A bound `href`/`src`/`action` never renders a `javascript:` URL.
 - SQL: every value is a parameter. `?sort` is checked against the real
   columns and never inserted from input.
-- Files: no `..` traversal, and the server never serves the server-only
-  folders (`node_modules/`, `jobs/`, `lib/`, `api/`, `dist/`).
-- Uploads and DoS: request bodies are limited by `maxBodyMb` (413). Login has
-  a per-IP rate limit (429).
+- Files: no `..` traversal. Outside `public/`, only page assets (css, js,
+  images, fonts, media) are served — never data files, server-only modules,
+  or the server-only folders (`node_modules/`, `jobs/`, `lib/`, `api/`,
+  `dist/`).
+- Uploads: bodies are limited by `maxBodyMb` (413); an uploaded `.html` or
+  `.svg` downloads in a sandbox instead of running on your origin.
+- Login has a rate limit per address and per account (429).
 
-CSRF: protection comes from `SameSite=Lax`, with no token by default. This is
-a deliberate choice, explained in `SECURITY.md`.
+spark.json settings for this: `"trustProxy": true` when a reverse proxy you
+control fronts the app (then `X-Forwarded-For` / `X-Forwarded-Host` count),
+`"headers": { … }`, `"openapi": false`, `"csrf": false`, and
+`"auth": { "maxAge": "7d" }`.
+
+**Upgrading to 1.7.0:** everyone signs in once more (older session cookies
+carry no issue time). A non-asset file your pages fetch from the project
+root (`/data.json`, `/notes.md`) moves to `public/`. Behind a proxy that
+rewrites `Host`, set `"trustProxy": true`.
 
 ## Deploy
 

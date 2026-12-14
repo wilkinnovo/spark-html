@@ -416,5 +416,346 @@ await test('rate limit: config route override beats the coarser default', async 
   } finally { await s.stop(true); }
 });
 
+// ═════════════════════════════════════════════════════════════════════════
+// The 1.7.0 hardening pass. Same rule as above: every test fails when its
+// protection is taken out.
+// ═════════════════════════════════════════════════════════════════════════
+import { signSession, readSession } from '../src/session.js';
+import { inside } from '../src/static.js';
+
+const SECRET = 'sec-test-secret';
+const jsonPost = (url, body, headers = {}, method = 'POST') => fetch(url, {
+  method, redirect: 'manual', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
+});
+const cookieFor = (session) => 'spark_session=' + signSession(session, SECRET);
+
+// An app with an admin-only page whose data is NOT user-scoped: a named
+// SELECT over the auth table, exactly what an admin dashboard writes.
+function makeGuardApp(extra = {}, files = {}) {
+  const root = makeAuthApp(extra);
+  mkdirSync(join(root, 'seed'), { recursive: true });
+  writeFileSync(join(root, 'seed', 'users.json'), JSON.stringify([
+    { email: 'root@x.com', password: 'rootpw', is_admin: 1, role: 'admin' },
+  ]));
+  writeFileSync(join(root, 'pages', 'admin.html'),
+    '<spark-ssr guard="session && session.is_admin" status="403" />\n'
+    + '<spark-ssr table="users" seed="./seed/users.json" />\n'
+    + '<spark-ssr>\n everyone = SELECT email FROM users\n</spark-ssr>\n'
+    + '<template each="u in everyone"><p class="u">{u.email}</p></template>\n'
+    + '<button onclick="refresh()">reload</button>');
+  // A guard that reads a DECLARED SOURCE (not the session).
+  writeFileSync(join(root, 'pages', 'owner.html'),
+    '<spark-ssr guard="owner" status="403" />\n'
+    + '<spark-ssr>\n owner = SELECT id FROM users WHERE id = :session.id AND is_admin = 1\n</spark-ssr>\n'
+    + '<p id="in">OWNER-ONLY</p>');
+  for (const [f, body] of Object.entries(files)) {
+    mkdirSync(join(root, f, '..'), { recursive: true });
+    writeFileSync(join(root, f), body);
+  }
+  return root;
+}
+async function withServer(root, fn, opts = {}) {
+  const s = await serve({ root, port: 0, quiet: true, watch: false, ...opts });
+  try { await fn(`http://localhost:${s.port}`, s); } finally { await s.stop(true); }
+}
+
+// ── a guard covers every door into the page's data ──────────────────────────
+await test('guard: the hydration data, the page component and api-mode JSON refuse what the page refuses', async () => {
+  await withServer(makeGuardApp(), async (B) => {
+    assert.equal((await fetch(`${B}/admin`, { redirect: 'manual' })).status, 403, 'the page itself is guarded');
+    for (const door of ['/__spark/data/admin.json', '/__spark/data/admin.js', '/__spark/page/admin']) {
+      const r = await fetch(B + door);
+      const body = await r.text();
+      assert.equal(r.status, 403, `${door} must refuse an anonymous caller`);
+      assert.ok(!body.includes('root@x.com') && !body.includes('everyone'), `${door} must not leak rows or markup`);
+    }
+    // A signed-in non-admin is refused too…
+    const user = cookieFor({ id: 99, email: 'u@x.com' });
+    assert.equal((await fetch(`${B}/__spark/data/admin.json`, { headers: { cookie: user } })).status, 403);
+    // …and the admin still gets the data (the guard is a guard, not a wall).
+    const admin = cookieFor({ id: 1, email: 'root@x.com', is_admin: 1 });
+    const ok = await fetch(`${B}/__spark/data/admin.json`, { headers: { cookie: admin } });
+    assert.equal(ok.status, 200);
+    assert.ok((await ok.text()).includes('root@x.com'), 'the admin reads the page data');
+    assert.equal((await fetch(`${B}/__spark/page/admin`, { headers: { cookie: admin } })).status, 200);
+  });
+  // api mode: the page GET answers JSON — same guard.
+  await withServer(makeGuardApp({ api: true }), async (B) => {
+    const r = await fetch(`${B}/admin`);
+    assert.equal(r.status, 403, 'api-mode page JSON is guarded');
+    assert.ok(!(await r.text()).includes('root@x.com'));
+  });
+});
+
+// ── request input can never stand in for a source, a guard or an ambient ────
+await test('scope: a query key cannot satisfy a guard, shadow a source, or forge an ambient', async () => {
+  await withServer(makeGuardApp(), async (B) => {
+    assert.equal((await fetch(`${B}/owner`)).status, 403, 'anonymous is refused');
+    const r = await fetch(`${B}/owner?owner=1`);
+    assert.equal(r.status, 403, '?owner=1 must not stand in for the `owner` query');
+    assert.ok(!(await r.text()).includes('OWNER-ONLY'));
+    // ?session= / ?flash= / ?path= are ambients, never caller-supplied.
+    const html = await (await fetch(`${B}/?session=x&flash=PWNED-FLASH&path=/evil&notes=zzz`)).text();
+    assert.ok(html.includes('anon'), '?session= does not sign anyone in');
+    assert.ok(!html.includes('PWNED-FLASH'), '?flash= is not a flash message');
+  });
+});
+
+// ── mass assignment: roles are not a signup field ───────────────────────────
+await test('auth table: signup and self-PATCH cannot set is_admin / role; an admin can', async () => {
+  await withServer(makeGuardApp(), async (B) => {
+    const r = await jsonPost(`${B}/api/users`, { email: 'evil@x.com', password: 'p', is_admin: 1, role: 'admin' });
+    assert.equal(r.status, 201, 'the signup itself still works');
+    const made = await r.json();
+    assert.ok(!made.is_admin && made.role !== 'admin', 'role columns in a signup body are dropped');
+    const login = await jsonPost(`${B}/api/users?auth`, { email: 'evil@x.com', password: 'p' });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const session = readSession(cookie, SECRET);
+    assert.ok(!session.is_admin && session.role !== 'admin', 'the new account is not an admin');
+    // Self-PATCH: the name changes, the role does not.
+    const p = await jsonPost(`${B}/api/users/${made.id}`, { is_admin: 1, role: 'admin', email: 'evil2@x.com' }, { cookie }, 'PATCH');
+    const patched = await p.json();
+    assert.equal(patched.email, 'evil2@x.com', 'ordinary columns still update');
+    assert.ok(!patched.is_admin && patched.role !== 'admin', 'a self-PATCH cannot promote');
+    // The account still cannot list the user table.
+    const relog = await jsonPost(`${B}/api/users?auth`, { email: 'evil2@x.com', password: 'p' });
+    const list = await (await fetch(`${B}/api/users`, { headers: { cookie: relog.headers.get('set-cookie').split(';')[0] } })).json();
+    assert.equal(list.length, 1, 'still sees only its own row');
+    // An admin session may write roles (its own row — PATCH is own-account).
+    const adminLogin = await jsonPost(`${B}/api/users?auth`, { email: 'root@x.com', password: 'rootpw' });
+    const adminCookie = adminLogin.headers.get('set-cookie').split(';')[0];
+    const ap = await (await jsonPost(`${B}/api/users/1`, { role: 'owner' }, { cookie: adminCookie }, 'PATCH')).json();
+    assert.equal(ap.role, 'owner', 'an admin session writes role columns');
+  });
+});
+
+// ── password hashes never leave the auth table ──────────────────────────────
+await test('auth table as a page source: rows reach the page and its data endpoint without the password', async () => {
+  const root = makeGuardApp();
+  writeFileSync(join(root, 'pages', 'profile.html'),
+    '<spark-ssr table="users" />\n<template each="u in users"><p>{u.email}|{u.password}|</p></template>\n<button onclick="refresh()">r</button>');
+  await withServer(root, async (B) => {
+    const admin = cookieFor({ id: 1, email: 'root@x.com', is_admin: 1 });
+    for (const path of ['/profile', '/__spark/data/profile.json']) {
+      const body = await (await fetch(B + path, { headers: { cookie: admin } })).text();
+      assert.ok(body.includes('root@x.com'), `${path} carries the row`);
+      assert.ok(!/\$argon2|\$2[aby]\$|rootpw/.test(body), `${path} must not carry a password hash`);
+    }
+  });
+});
+
+// ── uploads are a stranger's file on our origin ─────────────────────────────
+await test('uploads: active content downloads in a sandbox; passive media is served as itself', async () => {
+  const root = makeAuthApp();
+  writeFileSync(join(root, 'pages', 'up.html'),
+    '<spark-ssr table="notes" />\n<form method="post" action="/api/notes" enctype="multipart/form-data">'
+    + '<input name="body"><input type="file" name="file"><button>add</button></form>'
+    + '<template each="n in notes"><img src="{n.file}"></template>');
+  await withServer(root, async (B) => {
+    await signup(B);
+    const cookie = (await login(B)).headers.get('set-cookie').split(';')[0];
+    const put = async (name, type, body) => {
+      const fd = new FormData();
+      fd.set('body', 'x');
+      fd.set('file', new File([body], name, { type }));
+      const made = await (await fetch(`${B}/api/notes`, { method: 'POST', body: fd, headers: { cookie } })).json();
+      return fetch(B + made.file);
+    };
+    for (const [name, type] of [['x.html', 'text/html'], ['x.SVG', 'image/svg+xml'], ['x.xhtml', 'application/xhtml+xml'], ['x.js', 'text/javascript'], ['x', 'application/octet-stream']]) {
+      const r = await put(name, type, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(document.domain)</script></svg>');
+      assert.equal(r.status, 200);
+      assert.equal(r.headers.get('content-disposition'), 'attachment', `${name} must download, not render`);
+      assert.match(r.headers.get('content-security-policy') || '', /sandbox/, `${name} must be sandboxed`);
+      assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    }
+    const png = await put('p.png', 'image/png', 'not-really-a-png');
+    assert.equal(png.headers.get('content-disposition'), null, 'an image is shown in place');
+    assert.equal(png.headers.get('x-content-type-options'), 'nosniff', 'and cannot be sniffed into something else');
+  });
+});
+
+// ── the root fallback is an allowlist ───────────────────────────────────────
+await test('static: the project root serves page assets only — never data, notes, or server-only modules', async () => {
+  const root = makeGuardApp({ auth: { table: 'users', identity: 'email', secret: SECRET }, mail: './mailer.js' }, {
+    'schema.sql': 'CREATE TABLE secret(x);',
+    'export.json': '{"rows":[]}',
+    'NOTES.md': '# internal',
+    'dump.csv': 'a,b',
+    'deploy.sh': 'echo hi',
+    'env.example': 'KEY=1',
+    'mailer.js': 'export default () => {}; export const KEY = "sk_live";',
+    'weather.js': 'export default () => ({ key: "sk_live" });',
+    'pages/index.css': 'p{color:red}',
+    'pages/helper.js': 'export const x = 1;',
+    'img/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    'public/data.json': '{"public":true}',
+    'public/robots.txt': 'User-agent: *',
+  });
+  writeFileSync(join(root, 'pages', 'w.html'), '<spark-ssr>\n weather = ./weather.js\n</spark-ssr>\n<p>{weather.key}</p>');
+  await withServer(root, async (B) => {
+    for (const f of ['schema.sql', 'export.json', 'NOTES.md', 'dump.csv', 'deploy.sh', 'env.example', 'mailer.js', 'weather.js', 'spark.json', 'seed/users.json']) {
+      const r = await fetch(`${B}/${f}`);
+      assert.equal(r.status, 404, `/${f} must not be served`);
+      assert.ok(!(await r.text()).includes('sk_live'));
+    }
+    for (const f of ['index.css', 'helper.js', 'img/logo.svg', 'data.json', 'robots.txt']) {
+      assert.equal((await fetch(`${B}/${f}`)).status, 200, `/${f} is a page asset (or in public/) and still serves`);
+    }
+  });
+});
+
+await test('inside(): a sibling directory sharing the prefix is outside', () => {
+  assert.equal(inside('/srv/app', '/srv/app/pages/x.css'), true);
+  assert.equal(inside('/srv/app', '/srv/app'), true);
+  assert.equal(inside('/srv/app', '/srv/app-secrets/key.pem'), false);
+  assert.equal(inside('/srv/app', '/srv/ap'), false);
+});
+
+// ── cross-origin writes ─────────────────────────────────────────────────────
+await test('csrf: a cookie-carrying write from another origin is refused; same-origin, listed and cookie-less ones pass', async () => {
+  const cookie = cookieFor({ id: 1, email: 'me@x.com' });
+  const write = (B, headers) => jsonPost(`${B}/api/notes`, { body: 'hi' }, headers);
+  await withServer(makeAuthApp({ cors: ['https://partner.example'] }), async (B) => {
+    const r = await write(B, { cookie, origin: 'https://evil.example' });
+    assert.equal(r.status, 403, 'cross-origin + session cookie → refused');
+    assert.match((await r.json()).message, /trustProxy|cors/, 'the refusal names the fix');
+    assert.equal((await write(B, { cookie, origin: 'null' })).status, 403, 'an opaque origin is not ours');
+    assert.equal((await write(B, { cookie, 'sec-fetch-site': 'cross-site' })).status, 403, 'no Origin, but the browser says cross-site');
+    assert.equal((await write(B, { cookie, origin: B })).status, 201, 'same origin passes');
+    assert.equal((await write(B, { cookie })).status, 201, 'a non-browser client (no Origin) passes');
+    assert.equal((await write(B, { cookie, origin: 'https://partner.example' })).status, 201, 'a "cors"-listed origin passes');
+    assert.equal((await write(B, { origin: 'https://evil.example' })).status, 401, 'no cookie → nothing to forge; the normal 401');
+    // X-Forwarded-Host is caller-typed unless a proxy is declared.
+    assert.equal((await write(B, { cookie, origin: 'https://evil.example', 'x-forwarded-host': 'evil.example' })).status, 403);
+    // A GET is never a write.
+    assert.equal((await fetch(`${B}/api/notes`, { headers: { cookie, origin: 'https://evil.example' } })).status, 200);
+  });
+  await withServer(makeAuthApp({ trustProxy: true }), async (B) => {
+    assert.equal((await write(B, { cookie, origin: 'https://app.example', 'x-forwarded-host': 'app.example' })).status, 201,
+      'behind a declared proxy the forwarded host is the origin');
+    assert.equal((await write(B, { cookie, origin: 'https://evil.example', 'x-forwarded-host': 'app.example' })).status, 403);
+  });
+  await withServer(makeAuthApp({ csrf: false }), async (B) => {
+    assert.equal((await write(B, { cookie, origin: 'https://evil.example' })).status, 201, '"csrf": false opts out');
+  });
+});
+
+// ── sessions expire ─────────────────────────────────────────────────────────
+await test('session: a signature does not live forever — expired, undated and post-dated sessions read as signed out', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const raw = (payload) => {
+    const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const { createHmac } = require('node:crypto');
+    return 'spark_session=' + data + '.' + createHmac('sha256', SECRET).update(data).digest('base64url');
+  };
+  assert.equal(readSession(cookieFor({ id: 1 }), SECRET).id, 1, 'a fresh session reads');
+  assert.equal(readSession(raw({ id: 1, iat: now - 31 * 86400 }), SECRET), null, 'older than 30 days → null');
+  assert.equal(readSession(raw({ id: 1 }), SECRET), null, 'no iat (pre-1.7 cookie) → null');
+  assert.equal(readSession(raw({ id: 1, iat: now + 3600 }), SECRET), null, 'issued in the future → null');
+  assert.equal(readSession(raw({ id: 1, iat: now - 120 }), SECRET, 60), null, 'maxAge is honored');
+  assert.equal(readSession(raw({ id: 1, iat: now - 30 }), SECRET, 60).id, 1);
+  // End to end, with auth.maxAge from spark.json.
+  await withServer(makeAuthApp({ auth: { table: 'users', identity: 'email', secret: SECRET, maxAge: '1h' } }), async (B) => {
+    const who = async (c) => (await (await fetch(`${B}/`, { headers: { cookie: c } })).text()).match(/id="who">([^<]*)/)[1];
+    assert.equal(await who(raw({ id: 1, email: 'me@x.com', iat: now - 60 })), 'me@x.com');
+    assert.equal(await who(raw({ id: 1, email: 'me@x.com', iat: now - 2 * 3600 })), 'anon', 'past auth.maxAge → signed out');
+  });
+});
+
+// ── response headers ────────────────────────────────────────────────────────
+await test('headers: every answer carries the base set; spark.json "headers" adds, overrides and removes', async () => {
+  await withServer(makeAuthApp(), async (B) => {
+    for (const path of ['/', '/api/notes', '/nope', '/__spark/openapi.json', '/login']) {
+      const r = await fetch(B + path);
+      assert.equal(r.headers.get('x-content-type-options'), 'nosniff', `${path}: nosniff`);
+      assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN', `${path}: frame`);
+      assert.equal(r.headers.get('referrer-policy'), 'strict-origin-when-cross-origin', `${path}: referrer`);
+      assert.equal(r.headers.get('strict-transport-security'), null, 'no HSTS over plain http');
+    }
+    const tls = await fetch(`${B}/`, { headers: { 'x-forwarded-proto': 'https' } });
+    assert.match(tls.headers.get('strict-transport-security') || '', /max-age=\d+/, 'HSTS once the request is https');
+  });
+  await withServer(makeAuthApp({ headers: { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': null } }), async (B) => {
+    const r = await fetch(`${B}/`);
+    assert.equal(r.headers.get('content-security-policy'), "frame-ancestors 'none'");
+    assert.equal(r.headers.get('x-frame-options'), 'DENY');
+    assert.equal(r.headers.get('referrer-policy'), null);
+  });
+});
+
+// ── the API contract is not public by force ─────────────────────────────────
+await test('openapi: middleware.html can gate it and "openapi": false removes it', async () => {
+  const gated = makeAuthApp();
+  writeFileSync(join(gated, 'middleware.html'),
+    '<script>\nif (req.path.startsWith("/__spark/") && !req.session) return { status: 401, body: "no" };\n</script>');
+  await withServer(gated, async (B) => {
+    assert.equal((await fetch(`${B}/__spark/openapi.json`)).status, 401, 'middleware runs before the contract');
+    assert.equal((await fetch(`${B}/__spark/client.ts`)).status, 401);
+    assert.equal((await fetch(`${B}/__spark/openapi.json`, { headers: { cookie: cookieFor({ id: 1 }) } })).status, 200);
+  });
+  await withServer(makeAuthApp({ openapi: false }), async (B) => {
+    assert.equal((await fetch(`${B}/__spark/openapi.json`)).status, 404);
+    assert.equal((await fetch(`${B}/__spark/client.ts`)).status, 404);
+  });
+});
+
+// ── the referer is caller-typed too ─────────────────────────────────────────
+await test('no-JS form: a referer whose PATH is //host cannot become the redirect target', async () => {
+  await withServer(makeAuthApp(), async (B) => {
+    await signup(B);
+    const cookie = (await login(B)).headers.get('set-cookie').split(';')[0];
+    const r = await fetch(`${B}/api/notes`, {
+      method: 'POST', redirect: 'manual',
+      headers: { cookie, 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html', referer: `${B}//evil.example/x` },
+      body: 'body=hi',
+    });
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.get('location'), '/', 'falls back to a local path');
+  });
+});
+
+// ── a bound URL attribute never carries script ──────────────────────────────
+await test('render: a stored javascript: URL renders empty in bound href/src/action — same rule as the client runtime', async () => {
+  const root = makeAuthApp({ auth: undefined });
+  mkdirSync(join(root, 'seed'), { recursive: true });
+  writeFileSync(join(root, 'seed', 'links.json'), JSON.stringify([
+    { label: 'evil', url: 'javascript:alert(document.cookie)' },
+    { label: 'sneaky', url: ' \tJaVa\nScRiPt:alert(1)' },
+    { label: 'fine', url: 'https://ok.example/?q=javascript:1' },
+  ]));
+  writeFileSync(join(root, 'pages', 'links.html'),
+    '<spark-ssr table="links" seed="./seed/links.json" />\n'
+    + '<template each="l in links"><a class="l" href="{l.url}" title="{l.url}">{l.label}</a>'
+    + '<img :src="l.url"><form action="{l.url}"></form></template>\n'
+    + '<a id="own" href="javascript:void(0)">author</a>');
+  await withServer(root, async (B) => {
+    const html = await (await fetch(`${B}/links`)).text();
+    const urls = [...html.matchAll(/\b(?:href|src|action)="([^"]*)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('/'));
+    assert.ok(urls.includes('https://ok.example/?q=javascript:1'), 'a real URL is untouched');
+    assert.ok(urls.includes('javascript:void(0)'), "the author's literal href is untouched");
+    assert.equal(urls.filter((u) => /script:alert/i.test(u.replace(/\s/g, ''))).length, 0, 'no bound URL attribute carries script');
+    assert.ok(html.includes('title="javascript:alert(document.cookie)"'), 'a non-URL attribute still shows the text');
+  });
+});
+
+// ── login limiter ───────────────────────────────────────────────────────────
+await test('login: changing address does not reset the limit for an account; X-Forwarded-For counts only behind a declared proxy', async () => {
+  const attempt = (B, ip, email = 'me@x.com') => jsonPost(`${B}/api/users?auth`, { email, password: 'wrong' }, { 'x-forwarded-for': ip });
+  await withServer(makeAuthApp({ trustProxy: true }), async (B) => {
+    let last;
+    for (let i = 0; i < 11; i++) last = await attempt(B, `203.0.113.${i}`);
+    assert.equal(last.status, 429, 'the 11th try at ONE account is limited even from 11 addresses');
+    // Each address is its own bucket (the forwarded hop is the client)…
+    assert.equal((await attempt(B, '198.51.100.7', 'other@x.com')).status, 401, 'another account from a fresh address is not limited');
+  });
+  await withServer(makeAuthApp(), async (B) => {
+    // …but with no declared proxy the header is noise: 11 different
+    // accounts from "11 addresses" are still one socket → limited.
+    let last;
+    for (let i = 0; i < 11; i++) last = await attempt(B, `203.0.113.${i}`, `u${i}@x.com`);
+    assert.equal(last.status, 429, 'a spoofed X-Forwarded-For does not dodge the per-IP limit');
+  });
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

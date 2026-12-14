@@ -7,6 +7,7 @@
  * cache, and queryDefs. app.fireEvent and app.runSql are late-bound slots
  * (jobs and request plumbing wire them) read at call time.
  */
+import { createHash, timingSafeEqual, randomUUID } from 'node:crypto';
 import { json } from './request.js';
 import { validateFields, singleShaped } from './parse.js';
 import { signSession, SESSION_COOKIE, isAdmin } from './session.js';
@@ -38,6 +39,22 @@ export function makeCrud(app) {
     return cols;
   }
   const clearColumnsCache = () => columnsCache.clear();
+
+  // The columns a request body may write. `id` and `user_id` are the
+  // server's (identity + ownership). On the auth table the role columns are
+  // too: isAdmin() reads `is_admin` / `role`, so a signup or a self-PATCH
+  // that could set them is a one-request promotion to admin. Only an admin
+  // session writes roles; the first admin comes from a seed or the database.
+  const ROLE_COLS = new Set(['is_admin', 'role']);
+  function writable(fields, names, isAuthTable, session) {
+    const data = {};
+    for (const [k, v] of Object.entries(fields)) {
+      if (!names.includes(k) || k === 'id' || k === 'user_id') continue;
+      if (isAuthTable && ROLE_COLS.has(k) && !isAdmin(session)) continue;
+      data[k] = v;
+    }
+    return data;
+  }
 
   async function tableInfo(table) {
     const cols = await columnsOf(table);
@@ -78,13 +95,16 @@ export function makeCrud(app) {
     let sql = `SELECT * FROM ${table}` + whereSql;
     const sm = String(req.query.sort || '').match(/^(\w+)(?::(asc|desc))?$/i);
     if (sm && names.includes(sm[1])) sql += ` ORDER BY ${sm[1]} ${(sm[2] || 'asc').toUpperCase()}`;
+    // Password hashes never leave the auth table — not to a page's scope,
+    // not to its hydration data, not even to the account's own session.
+    const safe = (rows) => { if (authScoped) for (const r of rows) delete r.password; return rows; };
     const paged = req.query.page !== undefined || opts.limit;
-    if (!paged) return db.query(sql, values);
+    if (!paged) return safe(await db.query(sql, values));
     const size = opts.limit || 20;
     const pageN = Math.max(1, Number(req.query.page) || 1);
     const totalRows = await db.query(`SELECT COUNT(*) AS n FROM ${table}` + whereSql, values);
     const total = Number(totalRows[0]?.n ?? 0);
-    const rows = [...await db.query(sql + ` LIMIT ${size} OFFSET ${(pageN - 1) * size}`, values)];
+    const rows = safe([...await db.query(sql + ` LIMIT ${size} OFFSET ${(pageN - 1) * size}`, values)]);
     rows.total = total;
     rows.pages = Math.max(1, Math.ceil(total / size));
     rows.page = pageN;
@@ -142,10 +162,7 @@ export function makeCrud(app) {
           return json({ errors: { [identity]: `that ${identity} is already registered — log in instead` } }, 409);
         }
       }
-      const data = {};
-      for (const [k, v] of Object.entries(fields)) {
-        if (names.includes(k) && k !== 'id' && k !== 'user_id') data[k] = v;
-      }
+      const data = writable(fields, names, isAuthTable, req.session);
       // Passwords never land in the auth table as plaintext.
       if (isAuthTable && typeof data.password === 'string') {
         data.password = await Bun.password.hash(data.password);
@@ -189,10 +206,7 @@ export function makeCrud(app) {
           }
         }
       }
-      const data = {};
-      for (const [k, v] of Object.entries(fields)) {
-        if (names.includes(k) && k !== 'id' && k !== 'user_id') data[k] = v;
-      }
+      const data = writable(fields, names, isAuthTable, req.session);
       if (isAuthTable && typeof data.password === 'string') {
         data.password = await Bun.password.hash(data.password);
       }
@@ -238,20 +252,41 @@ export function makeCrud(app) {
     return hits.length > LOGIN_MAX;
   }
 
+  // A hash nobody's password matches, verified when the identity is unknown
+  // (or its row holds a legacy plaintext value) so every failed login costs
+  // one hash verify — response time does not say whether the account exists.
+  let dummyHash = null;
+  const sameText = (a, b) => {
+    const x = createHash('sha256').update(a).digest();
+    const y = createHash('sha256').update(b).digest();
+    return timingSafeEqual(x, y);
+  };
+
   async function login(req) {
     const { auth } = config;
-    if (loginRateLimited(req.ip || '')) {
-      return json({ error: 'too many attempts — try again in a minute' }, 429, { 'retry-after': '60' });
-    }
     const identity = auth.identity || 'email';
     const { fields } = await req.body();
+    // Two windows: per client IP, and per account — a stuffing run spread
+    // over many addresses still gets ten tries a minute at any one account.
+    const tooMany = loginRateLimited('ip:' + (req.ip || ''));
+    const tooManyId = loginRateLimited('id:' + String(fields[identity] ?? '').toLowerCase());
+    if (tooMany || tooManyId) {
+      return json({ error: 'too many attempts — try again in a minute' }, 429, { 'retry-after': '60' });
+    }
     const rows = await db.query(`SELECT * FROM ${auth.table} WHERE ${identity} = ?`, [fields[identity] ?? null]);
     const user = rows[0];
     const supplied = String(fields.password ?? '');
     const stored = user ? String(user.password ?? '') : '';
-    const ok = user && (stored.startsWith('$')
-      ? await Bun.password.verify(supplied, stored).catch(() => false)
-      : stored !== '' && stored === supplied);
+    let ok;
+    if (stored.startsWith('$')) {
+      ok = await Bun.password.verify(supplied, stored).catch(() => false);
+    } else {
+      dummyHash ||= await Bun.password.hash(randomUUID());
+      await Bun.password.verify(supplied, dummyHash).catch(() => false);
+      // A seeded/legacy plaintext password still logs in — compared in
+      // constant time.
+      ok = !!user && stored !== '' && sameText(stored, supplied);
+    }
     if (!ok) return json({ error: 'invalid credentials' }, 401);
     const session = { id: user.id, [identity]: user[identity] };
     // Roles ride in the session: is_admin / role columns, when they exist.
