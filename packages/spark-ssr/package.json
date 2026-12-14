@@ -30,7 +30,7 @@
     "directory": "packages/spark-ssr"
   },
   "dependencies": {
-    "linkedom": "^0.18.12",
+    "linkedom": "^0.18.15",
     "spark-html-head": "^1.0.0",
     "spark-html-devtools": "^1.1.0"
   },
