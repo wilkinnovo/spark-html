@@ -33,7 +33,7 @@ it, and Spark makes it reactive.
 </script>
 ```
 
-There is no compiler and no virtual DOM. The runtime is 17.95 kB gzipped and
+There is no compiler and no virtual DOM. The runtime is 18.00 kB gzipped and
 has no dependencies.
 
 On the krausest js-framework-benchmark, spark-html 1.10.0 takes 1.17× as long as
