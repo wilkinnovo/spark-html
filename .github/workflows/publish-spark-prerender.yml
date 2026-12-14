@@ -8,7 +8,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm provenance
+  id-token: write # npm trusted publishing (OIDC) and provenance
 
 jobs:
   publish:
@@ -18,16 +18,21 @@ jobs:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.4"
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs npm 11.5.1 or newer; an older npm fails at the
+      # very end with an auth error that does not say why.
+      - name: Check npm can do trusted publishing
+        run: node scripts/npm-version-check.mjs
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -54,5 +59,25 @@ jobs:
           fi
           npm publish --provenance --access public --tag "$NPM_TAG"
         working-directory: packages/spark-prerender
+        # npm signs in through the trusted publisher set for this workflow on
+        # npmjs.com. The token is only the fallback for a package that has no
+        # trusted publisher yet; once every package has one, delete the
+        # NPM_TOKEN secret and this block.
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  # A GitHub Release, and its tag, for the version just published. The tag is
+  # made with this workflow's own token, and a tag made that way never starts
+  # a workflow, so it cannot run this publish a second time.
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Create the GitHub Release from CHANGELOG.md
+        run: node scripts/github-release.mjs packages/spark-prerender prerender-v
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,41 @@
+name: speed-gate watchdog
+
+# The nightly speed gate once stopped running for a week (Dec 5 to 13, 2026)
+# and nothing said so: GitHub delays, drops and, in a quiet repository, turns
+# off scheduled runs, and a workflow that does not run cannot fail. This
+# check runs on every push to main, the one moment someone is certainly
+# looking. When the gate has no finished run in the last three days it starts
+# one and marks this run with a warning; when the gate cannot be started (it
+# was disabled) this run fails and names the fix.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # read the gate's runs, start one
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The nightly speed gate ran in the last three days
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          last=$(gh api "repos/$REPO/actions/workflows/speed-gate.yml/runs?per_page=1&status=completed" --jq '.workflow_runs[0].created_at // empty')
+          state=$(gh api "repos/$REPO/actions/workflows/speed-gate.yml" --jq '.state')
+          now=$(date -u +%s)
+          if [ -z "$last" ]; then age_h=99999; else age_h=$(( (now - $(date -u -d "$last" +%s)) / 3600 )); fi
+          echo "speed-gate: state=$state, last finished run ${last:-never} (${age_h} h ago)"
+          if [ "$state" != "active" ]; then
+            echo "::error::The speed-gate workflow is $state, so the nightly speed and fuzz checks are not running. Turn it back on: Actions tab, speed-gate, Enable workflow."
+            exit 1
+          fi
+          if [ "$age_h" -gt 72 ]; then
+            echo "::warning::The nightly speed gate last finished ${age_h} hours ago (${last:-never}). Its schedule was skipped; starting a run now."
+            gh api -X POST "repos/$REPO/actions/workflows/speed-gate.yml/dispatches" -f ref=main
+          fi
