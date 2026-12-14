@@ -383,6 +383,38 @@ await test('build: no bare component imports → no import map, output shape unc
   assert.ok(!html.includes('diagnose'), 'the dev diagnostics layer never ships in a build');
 });
 
+await test('build: components the page is certain to need are preloaded in <head>', async () => {
+  const r = makeProject();
+  const comp = (name, html) => writeFileSync(join(r, 'public', 'components', name + '.html'), html);
+  // hello → inner (always) → leaf (always, absolute path); the rest must NOT
+  // be listed: inside a <template>, a path with {…}, a commented-out
+  // placeholder, markup inside a <script> string, a file that does not exist.
+  comp('hello', '<h1>Hi</h1><div import="components/inner"></div>' +
+    '<template if="open"><div import="components/maybe"></div></template>' +
+    '<template each="n in list"><template if="n"><div import="components/row"></div></template></template>' +
+    '<div import="components/{kind}"></div>' +
+    '<!-- <div import="components/commented"></div> -->' +
+    '<div import="components/missing"></div>' +
+    '<script>let open = false, list = [], kind = "inner"; const s = \'<div import="components/string"></div>\';</script>');
+  comp('inner', "<p>inner</p><span import='/components/leaf.html'></span>");
+  for (const n of ['leaf', 'maybe', 'row', 'commented', 'string']) comp(n, `<i>${n}</i>`);
+  await build({ root: r, quiet: true });
+  const html = readFileSync(join(r, 'dist', 'index.html'), 'utf8');
+  const links = [...html.matchAll(/<link rel="preload" as="fetch" crossorigin href="([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(links, ['/components/hello.html', '/components/inner.html', '/components/leaf.html']);
+  assert.ok(html.indexOf('rel="preload"') < html.indexOf('<script type="module"'), 'named before the script that needs them');
+
+  // A deploy prefix is part of the URL the runtime will fetch.
+  await build({ root: r, base: '/app/', quiet: true });
+  const based = readFileSync(join(r, 'dist', 'index.html'), 'utf8');
+  assert.ok(based.includes('href="/app/components/hello.html"') && based.includes('href="/app/components/inner.html"'));
+  assert.ok(!based.includes('leaf.html"'), 'an absolute path outside the deploy prefix is not ours to preload');
+
+  // Opt out.
+  await build({ root: r, preload: false, quiet: true });
+  assert.ok(!readFileSync(join(r, 'dist', 'index.html'), 'utf8').includes('rel="preload"'));
+});
+
 // ── preview ─────────────────────────────────────────────────────────────
 writeFileSync(join(buildRoot, 'dist', 'about.html'), '<h1>about</h1>');
 writeFileSync(join(buildRoot, 'dist', '404.html'), '<h1>nope</h1>');

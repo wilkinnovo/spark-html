@@ -356,6 +356,53 @@ function injectHead(html, inject) {
   return inject + html;
 }
 
+// ── component preloads ──────────────────────────────────────────────────
+// A page learns which component files it needs only once the runtime has
+// loaded and run: `<div import="components/app">` is fetched after the
+// script, and each component nested inside it after that — one network
+// round trip per level before anything can paint. The build knows the whole
+// tree in advance, so it names the files in <head> and the browser fetches
+// them alongside the script. The runtime's own fetch() then finds them in
+// the preload cache (same URL, same mode: `as="fetch" crossorigin`).
+//
+// Only imports that are certain to be used are listed: a static path, not
+// inside a <template> (an if / each / await block may never render it, and
+// an unused preload is a wasted request and a console warning).
+function staticImports(html) {
+  const out = [];
+  let depth = 0;
+  const re = /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>|<template\b[^>]*>|<\/template\s*>|<[a-z][\w-]*\b[^>]*?\simport\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>/gi;
+  for (const m of html.matchAll(re)) {
+    const path = m[2] ?? m[3];
+    if (/^<template/i.test(m[0])) depth++;
+    else if (/^<\/template/i.test(m[0])) depth = Math.max(0, depth - 1);
+    else if (path !== undefined && !depth) out.push(path);
+  }
+  return out;
+}
+
+const MAX_PRELOADS = 16;
+function componentPreloads(entryHtml, outDir, base) {
+  const urls = new Set();
+  const visit = (html) => {
+    for (let path of staticImports(html)) {
+      // {expr} paths, query strings and other origins are not knowable here.
+      if (/[{?#]/.test(path) || /^[a-z]+:|^\/\//i.test(path)) continue;
+      if (!path.endsWith('.html')) path += '.html';
+      // The runtime resolves a relative path against the page, which the
+      // build serves at `base`; an absolute one is fetched as written.
+      const url = path.startsWith('/') ? path : base + path.replace(/^\.\//, '');
+      if (!url.startsWith(base) || urls.has(url) || urls.size >= MAX_PRELOADS) continue;
+      const file = safeJoin(outDir, url.slice(base.length));
+      if (!file || !isFile(file)) continue;
+      urls.add(url);
+      visit(readFileSync(file, 'utf8'));
+    }
+  };
+  visit(entryHtml);
+  return [...urls].map((u) => `<link rel="preload" as="fetch" crossorigin href="${u}">\n`).join('');
+}
+
 // Watch a directory tree for component edits. fs.watch({recursive}) works on
 // Bun/Linux, but fall back to per-directory watchers if it ever throws.
 function watchTree(dir, onChange) {
@@ -675,6 +722,10 @@ export async function build(overrides = {}) {
         // way a bare replaceAll(url) would corrupt it.
         for (const q of ['"', "'"]) html = html.split(`${q}${f.url}${q}`).join(`${q}${to}${q}`);
       }
+    }
+    if (config.preload !== false) {
+      const preloads = componentPreloads(html, outDir, base);
+      if (preloads) html = injectHead(html, preloads);
     }
     if (mapSnippet) html = injectHead(html, mapSnippet);
     await Bun.write(join(outDir, config.entry.split('/').pop()), html);

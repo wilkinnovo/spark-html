@@ -38,7 +38,12 @@ bun dev
 - `spark build` empties `dist/`, copies `public/` as is (components ship the
   way you wrote them), bundles the scripts and styles of the HTML entry with
   `Bun.build` (hashed, under `assets/`, respecting `base`), then runs the
-  pipeline steps in order.
+  pipeline steps in order. It also lists the component files the page is
+  certain to need in `<head>` as `<link rel="preload" as="fetch" crossorigin>`,
+  so the browser downloads them together with the script instead of one
+  round trip per level of nesting. Only an `import="…"` with a fixed path
+  outside any `<template>` is listed, followed through nested components, up
+  to 16 files. `preload: false` turns it off.
 - `spark preview` serves `dist/` with the same rewrites your host would use:
   the exact file, then `path + '.html'` (the `_redirects` rule
   `spark-prerender` writes), then `404.html`.
@@ -60,6 +65,7 @@ export default {
   outDir: 'dist',
   publicDir: 'public',
   componentsDir: 'components',
+  preload: true,             // component preload links in <head>
   pipeline: [prerender({ site: 'https://example.com' }), image()],
 };
 ```
