@@ -1,6 +1,6 @@
 {
   "name": "spark-html-manifest",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "PWA manifest + icons + offline app shell for spark-html sites from a single config — a spark-html-bun build step that generates manifest.webmanifest, resizes icons, injects the head tags, and optionally emits a minimal service worker.",
   "type": "module",
   "main": "./src/index.js",
@@ -27,7 +27,7 @@
     "directory": "packages/spark-html-manifest"
   },
   "dependencies": {
-    "sharp": "^0.34.0"
+    "sharp": "^0.35.5"
   },
   "keywords": [
     "spark-html",

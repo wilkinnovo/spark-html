@@ -300,6 +300,39 @@ core budget. Still open: a shared (multi-instance) limiter is a
 `middleware.html` job by design; authored `api/` endpoints have open shapes
 in OpenAPI.
 
+**Security hardening pass (2026-12-14) — spark-ssr 1.7.0 + core 1.10.2.**
+A whole-monorepo audit; posture of record is `packages/spark-ssr/SECURITY.md`
+(+ root `SECURITY.md` = reporting policy), every item pinned in
+`packages/spark-ssr/test/security.js`. What changed in spark-ssr: (1) ONE
+guard check for every door into a page's data — `failedGuard`/`guardJson` in
+page.js cover servePage, `/__spark/data`, `/__spark/page` and api-mode JSON
+(the data endpoint used to skip guards: an anonymous caller read admin rows);
+(2) query-string names are the weakest names in scope (`buildScope` puts
+them first; a guard is evaluated without the ones still bare — `__typed`);
+(3) auth-table role columns (`is_admin`/`role`) are server-owned (`writable`
+in crud.js) and `tableRows` strips `password`; (4) sessions carry `iat` and
+expire (`auth.maxAge`, default 30 d — pre-1.7 cookies read as signed out);
+(5) `crossSiteWrite` in server.js refuses a cookie-carrying write whose
+Origin is not this host (`trustProxy` → X-Forwarded-Host; `cors` list;
+`csrf:false`); (6) `harden()` puts nosniff / X-Frame-Options /
+Referrer-Policy (+HSTS over https) on every response, `"headers"` in
+spark.json merges; (7) uploads that a browser could run download in a CSP
+sandbox (`INLINE_UPLOAD`); (8) the root static fallback is an extension
+ALLOWLIST (`ASSET_EXT` in static.js) and never serves server-only modules
+(`app.serverFiles`); path checks use `inside()` (no sibling-prefix match);
+(9) `req.ip` ignores X-Forwarded-For unless `trustProxy`; login is limited
+per address AND per account, with a dummy hash verify for unknown accounts;
+(10) OpenAPI/client.ts run after middleware, `"openapi": false` removes them.
+Core 1.10.2: `safeUrl` in index.js — a BOUND href/src/action/formaction that
+is a `javascript:` URL renders empty (one regex over name+value; render.js in
+spark-ssr carries the identical function — keep in sync). +45 gz →
+**18,427/18,432 (5 headroom)**, funded partly by trimming the `:attr` error
+message. Test: `test/safe-url.js`. Also: sharp ^0.35.5 (image/manifest
+1.0.1), publish workflows refuse refs other than main/tags, read-only
+`permissions` on the non-publish workflows, dependabot. Deliberately NOT
+changed: esbuild/terser versions (their advisories are about a dev server /
+input sourcemaps we don't use, and a bump moves the measured bytes).
+
 **1.10.1 (2026-12-14) — a cross-origin import no longer blocks its page.**
 `resolveImports` (index.js) does not await an import whose path is
 `http(s)://…`: the placeholder waits cloaked (walk kind 7 skips it), and when
