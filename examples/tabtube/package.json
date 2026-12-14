@@ -13,7 +13,7 @@
     "spark-ssr": "*",
     "spark-html-theme": "*",
     "spark-html-persist": "*",
-    "youtubei.js": "^17.2.0",
+    "youtubei.js": "^18.3.0",
     "youtube-suggest": "^1.2.0"
   }
 }
