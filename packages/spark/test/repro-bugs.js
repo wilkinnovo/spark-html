@@ -252,11 +252,48 @@ async function test_bug_1_9_0_ownerless_json_props() {
   console.log('  1.9.0 -- ownerless placeholders read JSON / brace attributes as values');
 }
 
+// --- 1.10.3 - a loop row's <img src="{…}"> was requested as literal text --
+// Found by opening examples/tabtube in a browser: GET /%7Bt.thumbnail%7D on
+// every page load, with zero tabs open. The 1.8.2 fix above covered an
+// import's own markup, but not a row template: the pristine ×64 fragment a
+// chunked create clones from (and the idle warm-up builds, even for an empty
+// list) sits in the live document with the raw attribute, and an <img> there
+// fetches. Fixed in analyzeElement: a brace-bearing src/poster is dropped
+// from the node it was read off, so no copy of a row is born with it.
+async function test_bug_loop_row_literal_src() {
+  var rows = [];
+  for (var i = 0; i < 70; i++) rows.push({ id: i, u: '/p' + i + '.png' });
+  component('rowsrc1103', '<template each="t in tabs" key="t.id"><div class="row"><img class="th" src="{t.u}" alt=""><video poster="{t.u}"></video></div></template>' +
+    '<script>let tabs = ' + JSON.stringify(rows) + ';</script>');
+  body.childNodes = [];
+  parseHTML('<div import="rowsrc1103"></div>', body);
+  await mount();
+  await new Promise(r => setTimeout(r, 10));
+  var anchor = body.querySelector('template[each]');
+  var literal = function (root) {
+    var bad = 0;
+    (function visit(n) {
+      if (n.getAttribute && /\{/.test((n.getAttribute('src') || '') + (n.getAttribute('poster') || ''))) bad++;
+      for (var c of n.childNodes || []) visit(c);
+    })(root);
+    return bad;
+  };
+  assert.ok(anchor.__sparkEachChunkTpl, 'sanity: 70 rows took the chunked path');
+  assert.equal(literal(anchor.__sparkEachChunkTpl), 0, 'the pristine chunk fragment carries no literal {…} src/poster');
+  for (var t of anchor.__sparkEachTemplate) assert.equal(literal(t), 0, 'the row template carries no literal {…} src/poster');
+  var imgs = body.querySelectorAll('.th');
+  assert.equal(imgs.length, 70);
+  assert.equal(imgs[0].getAttribute('src'), '/p0.png');
+  assert.equal(imgs[69].getAttribute('src'), '/p69.png');
+  assert.equal(body.querySelectorAll('video')[69].getAttribute('poster'), '/p69.png');
+  console.log('  loop-row-src -- no copy of a row carries a literal {expr} src/poster');
+}
+
 // --- Run ---------------------------------------------------------------
 var passed = 0, failed = 0;
 var fns = [test_bug_0_27_12, test_bug_0_27_13, test_bug_0_27_14, test_bug_1_0_2_empty_string_prop,
   test_bug_bool_attr_falsy, test_bug_eager_literal_src, test_pin_hidden_bind_and_svg,
-  test_bug_1_9_0_ownerless_json_props];
+  test_bug_1_9_0_ownerless_json_props, test_bug_loop_row_literal_src];
 for (var i = 0; i < fns.length; i++) {
   try {
     await fns[i]();

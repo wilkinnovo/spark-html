@@ -157,7 +157,10 @@ examples/                    basic, jsimports, no-build, pinterest, tabtube (tab
 website/                     spark-html.dev site; docs live in website/public/components/docs-body.html
                              (concept/API reference) and components/ssr.html (spark-ssr guide).
                              website/public/llms.txt is comprehensive by design (0345dd9).
-e2e/                         Playwright: `chromium` (site) + `templates` (4 scaffolds) +
+e2e/                         Playwright: `examples` (tabtube, spark-chat, spark-share run on the
+                             dev server from a fresh copy and USED — sign-in, live messages,
+                             store-driven UI; any console error / 4xx / [spark] warning fails;
+                             scripts/serve-example-for-e2e.mjs) + `chromium` (site) + `templates` (4 scaffolds) +
                              `relocation` (the I2a gate — one page, three modes; now also
                              exercises store/derived-in-component-script and script-local
                              template-await, both fixed 2026-07-09); fixtures/cookbook/ =
@@ -333,8 +336,15 @@ message. Test: `test/safe-url.js`. Also: sharp ^0.35.5 (image/manifest
 changed: esbuild/terser versions (their advisories are about a dev server /
 input sourcemaps we don't use, and a bump moves the measured bytes).
 
-**Core 1.10.3 (2026-12-14) — the two reserved deletions, 18,269/18,432
-(163 headroom).** No behavior a documented page relies on changed. (1) The
+**Core 1.10.3 (2026-12-14) — the two reserved deletions + the loop-row
+literal-src fix, 18,282/18,432 (150 headroom).** A brace-bearing
+`src`/`poster` is now dropped in `analyzeElement` (it used to be dropped only
+in `resolveImportNode`, for an import's own markup): a row template kept the
+raw attribute, so the pristine ×64 chunk fragment (`insertChunk`, also built
+by the idle warm-up for an EMPTY list) sat in the live document and the
+browser requested `/%7Bt.thumbnail%7D`. Found by `e2e/examples.spec.js` on
+its first run (tabtube); pinned in repro-bugs.js `test_bug_loop_row_literal_src`
+(+13 gz). No other behavior a documented page relies on changed. (1) The
 undocumented legacy inline-component form is gone: an element is a component
 only through `import=` / `component()` (`isSparkComponent` no longer scans
 children for `<script>`/`<style>`, `bootComponent` no longer reads

@@ -12,9 +12,14 @@ commit history has the detail.
 
 ## spark-html 1.10.3 (2026-12-14)
 
-No change to anything the docs describe. The runtime is 158 bytes smaller
-(18,269 of the 18,432-byte budget), which makes room for future fixes.
+One fix, and a smaller runtime: 18,282 of the 18,432-byte budget (it was
+18,427), which makes room for future fixes.
 
+- Fixed: `<img src="{…}">` (or `poster="{…}"`) inside an `each` loop made the
+  browser request the text `{…}` itself as a URL, once per page load, even
+  for an empty list, and again when 64 or more rows were added at once. The
+  request failed with a 404 and the image then showed normally, so it was
+  only visible in the network log.
 - Removed: an element with a `name` attribute and a `<script>` or `<style>`
   child placed directly in the page is no longer started as a component. This
   form was never documented. A component is a file used through `import="…"`,
