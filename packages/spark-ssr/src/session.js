@@ -11,13 +11,18 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
 
+// Every session is stamped with its issue time (`iat`, seconds). The
+// signature alone never expires, so a cookie copied off a shared machine
+// would work forever; readSession() refuses one older than `maxAge`.
+export const SESSION_MAX_AGE = 30 * 24 * 60 * 60; // seconds — auth.maxAge overrides
+
 export function signSession(payload, secret) {
-  const data = b64(JSON.stringify(payload));
+  const data = b64(JSON.stringify({ iat: Math.floor(Date.now() / 1000), ...payload }));
   const mac = createHmac('sha256', secret).update(data).digest('base64url');
   return data + '.' + mac;
 }
 
-export function readSession(cookieHeader, secret) {
+export function readSession(cookieHeader, secret, maxAge = SESSION_MAX_AGE) {
   const jar = {};
   for (const part of String(cookieHeader || '').split(/;\s*/)) {
     const i = part.indexOf('=');
@@ -30,7 +35,12 @@ export function readSession(cookieHeader, secret) {
   const expect = createHmac('sha256', secret).update(data).digest('base64url');
   try {
     if (!timingSafeEqual(Buffer.from(mac), Buffer.from(expect))) return null;
-    return JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    const session = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    if (!session || typeof session !== 'object') return null;
+    // Expired, post-dated, or issued before sessions carried `iat` → signed out.
+    const age = Date.now() / 1000 - session.iat;
+    if (!(age >= -60 && age <= maxAge)) return null;
+    return session;
   } catch { return null; }
 }
 

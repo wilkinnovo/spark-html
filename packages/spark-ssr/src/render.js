@@ -487,6 +487,12 @@ async function run(ops, scope, ctx, out, depth, slotHtml) {
   }
 }
 
+// A BOUND url attribute never carries script — the core's safeUrl
+// (spark-html index.js), same regex, so the server's HTML and the hydrated
+// client agree: `href="{user.site}"` holding `javascript:…` renders empty.
+const safeUrl = (name, v) =>
+  /(href|src|action)javascript:/i.test(name + v.replace(/[\0- ]/g, '')) ? '' : v;
+
 function emitOpen(op, scope, out) {
   const pairs = [];
   for (const a of op.attrs) {
@@ -494,7 +500,7 @@ function emitOpen(op, scope, out) {
     if (a.kind === 'interp') {
       let v = '';
       for (const p of a.parts) v += typeof p === 'string' ? p : escapeAttr(str(evalFn(p.fn, scope)));
-      pairs.push({ name: a.name, value: v });
+      pairs.push({ name: a.name, value: safeUrl(a.name, v) });
       continue;
     }
     const val = evalFn(a.fn, scope);
@@ -510,7 +516,7 @@ function emitOpen(op, scope, out) {
       continue;
     }
     const ex = pairs.find((p) => p.name === a.name);
-    const value = val === true ? '' : escapeAttr(str(val));
+    const value = val === true ? '' : safeUrl(a.name, escapeAttr(str(val)));
     if (ex) ex.value = value;
     else pairs.push({ name: a.name, value });
   }

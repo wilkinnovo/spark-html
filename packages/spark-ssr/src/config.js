@@ -50,7 +50,26 @@ export function loadConfig(root) {
     // limiter runs). `true` = a sane default; an object tunes window/max/key
     // and per method/table/role/route tiers (src/ratelimit.js).
     rateLimit: cfg.rateLimit ?? null,
-    cors: cfg.cors ?? false,
+    // true → every origin; an array → those origins. `{ "origin": … }` (one
+    // origin or a list) is the same allowlist, spelled the long way.
+    cors: cfg.cors && typeof cfg.cors === 'object' && !Array.isArray(cfg.cors)
+      ? [].concat(cfg.cors.origin || [])
+      : cfg.cors ?? false,
+    // Security posture (SECURITY.md). All default to the safe value.
+    //   headers     extra response headers on everything we serve, merged over
+    //               the built-in set (nosniff, frame, referrer); a null value
+    //               removes one. The place for a Content-Security-Policy.
+    //   trustProxy  true when a reverse proxy YOU control fronts the app: the
+    //               client address is then the last X-Forwarded-For hop (the
+    //               one your proxy appended) and X-Forwarded-Host names the
+    //               origin. Off, forwarded headers never decide who a caller is.
+    //   openapi     false stops serving /__spark/openapi.json + client.ts.
+    //   csrf        false turns off the same-origin check on cookie-carrying
+    //               writes (only for an app that needs cross-site form posts).
+    headers: cfg.headers || null,
+    trustProxy: cfg.trustProxy === true,
+    openapi: cfg.openapi !== false,
+    csrf: cfg.csrf !== false,
     uploads: cfg.uploads || 'uploads',
     // Cap on any single request body (uploads + JSON), enforced at the socket
     // by Bun before the body is buffered — an over-limit request gets 413 and

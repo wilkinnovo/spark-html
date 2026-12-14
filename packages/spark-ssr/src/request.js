@@ -46,7 +46,12 @@ export function makeRequest(app) {
       // True when this request reached us over HTTPS (directly or via a
       // trusted X-Forwarded-Proto proxy) — cookies we issue add `Secure`.
       secure: isHttps(url.protocol, headers['x-forwarded-proto']),
-      ip: server?.requestIP?.(request)?.address || headers['x-forwarded-for'] || '',
+      // The socket's address. X-Forwarded-For is whatever the sender typed,
+      // so it only counts behind a proxy the app declared (`trustProxy`) —
+      // and then it is the LAST hop, the one that proxy appended, not the
+      // first (which the client controls). It keys the rate limiters.
+      ip: (config.trustProxy && String(headers['x-forwarded-for'] || '').split(',').pop().trim())
+        || server?.requestIP?.(request)?.address || '',
       json: () => request.json(),
       text: () => request.text(),
       formData: () => request.formData(),
@@ -71,7 +76,7 @@ export function makeRequest(app) {
         let file = null;
         for (const [k, v] of fd.entries()) {
           if (v && typeof v === 'object' && typeof v.arrayBuffer === 'function') {
-            const ext = ((v.name || '').match(/\.\w+$/) || [''])[0];
+            const ext = ((v.name || '').match(/\.\w+$/) || [''])[0].toLowerCase();
             const name = randomUUID() + ext;
             mkdirSync(uploadsDir, { recursive: true });
             await Bun.write(join(uploadsDir, name), v);

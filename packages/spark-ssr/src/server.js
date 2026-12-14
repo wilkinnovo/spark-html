@@ -21,13 +21,13 @@ import { renderFragment, renderFragmentTo, evalExpr } from './render.js';
 import { clientComponent, initModule } from './hydrate.js';
 import { urlSource, globSource, moduleSource, makeSourceCache } from './sources.js';
 import { makeJobs } from './jobs.js';
-import { makeStatic } from './static.js';
+import { makeStatic, inside } from './static.js';
 import { makeScreens, escapeHtml } from './screens.js';
 import { makeRequest, json, localPath } from './request.js';
 import { makeCrud } from './crud.js';
 import { makePage } from './page.js';
 import { makeRoutes } from './routes.js';
-import { makeRateLimiter, parseRate } from './ratelimit.js';
+import { makeRateLimiter, parseRate, parseWindow } from './ratelimit.js';
 import { inferSchema, diffSchema, pushSchema, seedTables } from './schema.js';
 // Head semantics live in one place for the whole family: spark-html-head owns
 // title/meta on the client (pushState updates); its /ssr module owns them
@@ -36,6 +36,8 @@ import { inferSchema, diffSchema, pushSchema, seedTables } from './schema.js';
 import { liftHead, renderHead } from 'spark-html-head/ssr';
 
 const AsyncFunction = (async () => {}).constructor;
+// Uploads a browser may show in place — everything else downloads.
+const INLINE_UPLOAD = /\.(png|jpe?g|gif|webp|avif|bmp|ico|mp4|webm|mov|m4v|mp3|m4a|ogg|oga|wav|flac|pdf|txt)$/i;
 const dig = (obj, path) => String(path).split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
 
 // ── pages ──────────────────────────────────────────────────────────────
@@ -81,6 +83,24 @@ function matchPage(pages, pathname) {
     return { page: p, params };
   }
   return null;
+}
+
+// The page-shaped request behind a /__spark/page|data/<key> URL: the shell
+// forwarded the route's [param] segments as query keys — rebuild req.params
+// from the page's own segments, restore the page path, and take the param
+// keys back OUT of the query. Returns [url, params].
+function pageRequest(page, url) {
+  const pageUrl = new URL(url);
+  const params = {};
+  pageUrl.pathname = '/' + page.segs.map((sg) => {
+    const dm = sg.match(/^\[(\w+)\]$/);
+    if (!dm) return sg;
+    const v = url.searchParams.get(dm[1]) ?? '';
+    params[dm[1]] = v;
+    pageUrl.searchParams.delete(dm[1]);
+    return encodeURIComponent(v);
+  }).join('/');
+  return [pageUrl, params];
 }
 
 // One page-or-layout file, parsed. Analyze BEFORE lifting the head, so a
@@ -217,7 +237,7 @@ export async function projectSchema(root) {
 // functions of (cookie header, secret), no server state.
 import {
   signSession, readSession, SESSION_COOKIE,
-  signFlash, readFlash, FLASH_COOKIE, isAdmin, isHttps,
+  signFlash, readFlash, FLASH_COOKIE, isAdmin, isHttps, SESSION_MAX_AGE,
 } from './session.js';
 
 // ── serve ──────────────────────────────────────────────────────────────
@@ -237,6 +257,61 @@ export async function serve(options = {}) {
     );
   }
   const secret = (config.auth && config.auth.secret) || randomBytes(32).toString('hex');
+  // How long a signed session stays valid: auth.maxAge as seconds or "7d".
+  const authAge = config.auth && config.auth.maxAge;
+  const sessionMaxAge = (typeof authAge === 'number' ? authAge : parseWindow(authAge ?? '') / 1000) || SESSION_MAX_AGE;
+
+  // ── response headers every answer carries (SECURITY.md "Headers") ──
+  // Applied last and only where the response has not set its own, so a
+  // handler or middleware.html always wins; spark.json "headers" merges over
+  // the set (null removes one).
+  const baseHeaders = {
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'SAMEORIGIN',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    ...(config.headers || {}),
+  };
+  function harden(res, request) {
+    if (!res || !res.headers) return res;
+    for (const [k, v] of Object.entries(baseHeaders)) {
+      if (v != null && !res.headers.has(k)) res.headers.set(k, String(v));
+    }
+    // HTTPS reached us (directly or via the proxy) → keep the browser on it.
+    if (!res.headers.has('strict-transport-security') && config.headers?.['strict-transport-security'] !== null
+      && isHttps(new URL(request.url).protocol, request.headers.get('x-forwarded-proto'))) {
+      res.headers.set('strict-transport-security', 'max-age=15552000');
+    }
+    return res;
+  }
+
+  // ── cross-site write check (SECURITY.md "CSRF") ──
+  // SameSite=Lax already keeps the session cookie off cross-SITE posts; this
+  // also refuses a cross-ORIGIN one (a sibling subdomain is same-site), and
+  // covers a browser that ignores SameSite. Only a write that carries our
+  // session cookie has anything to forge. Returns the refusal, or null.
+  const corsOrigins = Array.isArray(config.cors) ? config.cors : [];
+  function crossSiteWrite(request, url) {
+    if (!config.csrf || /^(GET|HEAD|OPTIONS)$/.test(request.method)) return null;
+    if (!/(^|;\s*)spark_session=/.test(request.headers.get('cookie') || '')) return null;
+    const origin = request.headers.get('origin');
+    if (!origin) {
+      return request.headers.get('sec-fetch-site') === 'cross-site' ? refuse('another site') : null;
+    }
+    if (corsOrigins.includes(origin)) return null;
+    const host = (config.trustProxy && (request.headers.get('x-forwarded-host') || '').split(',')[0].trim())
+      || request.headers.get('host') || url.host;
+    let from = null;
+    try { from = new URL(origin).host; } catch { /* "null" or malformed → refuse */ }
+    return from === host ? null : refuse(origin);
+    function refuse(who) {
+      return json({
+        error: 'cross-origin write refused',
+        message: `This request carries a session cookie but comes from ${who}, not from this host. `
+          + 'If a reverse proxy fronts the app, have it pass the Host header (or set "trustProxy": true so '
+          + 'X-Forwarded-Host counts); to allow another origin list it in "cors"; "csrf": false turns the check off.',
+      }, 403);
+    }
+  }
   const cache = new Map();
   const pages = [];
   let pagesDir = root;
@@ -379,6 +454,7 @@ export async function serve(options = {}) {
     // tables/apiRoutes are declared further down in serve()).
     get pagesDir() { return pagesDir; },
     get seedFiles() { return seedFiles; },
+    get serverFiles() { return serverFiles; },
     get tables() { return tables; },
     get apiRoutes() { return apiRoutes; },
     // The schema the templates infer, as of the last ensureSchema() — what
@@ -428,13 +504,15 @@ export async function serve(options = {}) {
   // The page render pipeline (split to src/page.js; response-cache policy in
   // src/cache.js): servePage end to end, plus resolveSource for the
   // /__spark/data endpoints.
-  const { servePage, resolveSource } = makePage(app);
+  const { servePage, resolveSource, guardJson } = makePage(app);
 
   // API-only response for a page: run its declared sources and return the bound
   // data as JSON instead of a rendered document (the same data /__spark/data
   // computes for hydration). req.params is already the matched route's segments.
   async function servePageJson(page, req) {
     const pd = pageData(page, cache, pagesDir);
+    const denied = await guardJson(pd, req);
+    if (denied) return denied;
     const data = {};
     for (const p of pd.plan) data[p.var] = await resolveSource(p, req);
     if (pd.analysis.needs.has('session')) data.session = req.session;
@@ -547,6 +625,12 @@ export async function serve(options = {}) {
   // and edited queries appear without restarting the server.
   const tables = new Set();
   const seedFiles = new Set(); // never served as static assets
+  // Modules that run on the server only — same rule. The config names two;
+  // refreshPages adds every module data source a page declares.
+  const serverFiles = new Set();
+  for (const m of [config.auth && config.auth.plugin, typeof config.mail === 'string' && config.mail]) {
+    if (m) serverFiles.add(resolve(root, m));
+  }
   let schemaDirty = false;
   // Configuring auth IS declaring its table: the login endpoint
   // (POST /api/<table>?auth) and signup exist without any page mentioning
@@ -565,6 +649,9 @@ export async function serve(options = {}) {
       try { pd = pageData(page, cache, pagesDir); } catch { continue; }
       // Per-page render mode: `render` forces HTML; `api` withholds it; else the
       // app-wide default (api-only unless hybrid).
+      for (const p of pd.plan) {
+        if (p.source && p.source.kind === 'module') serverFiles.add(resolve(root, String(p.source.binding.value).replace(/^\.\//, '')));
+      }
       const hasRender = pd.blocks.some((b) => b.render);
       const hasApi = pd.blocks.some((b) => b.api);
       page.apiOnly = hasRender ? false : hasApi ? true : (globalApi && !globalHybrid);
@@ -652,6 +739,12 @@ export async function serve(options = {}) {
     // the upload/DoS ceiling (config.maxBodyMb, default 10 MB).
     maxRequestBodySize: Math.max(1024, config.maxBodyMb * 1024 * 1024),
     async fetch(request, srv) {
+      return harden(await handle(request, srv), request);
+    },
+  });
+
+  async function handle(request, srv) {
+    {
       const url = new URL(request.url);
       let pathname;
       try { pathname = decodeURIComponent(url.pathname); } catch { pathname = url.pathname; }
@@ -681,8 +774,10 @@ export async function serve(options = {}) {
         });
       }
 
-      const session = readSession(request.headers.get('cookie'), secret);
+      const session = readSession(request.headers.get('cookie'), secret, sessionMaxAge);
       const extraHeaders = {};
+      const forged = crossSiteWrite(request, url);
+      if (forged) return forged;
 
       try {
         // Pick up new/edited pages, api files, and middleware without a
@@ -693,16 +788,6 @@ export async function serve(options = {}) {
         }
 
         if (live && pathname === '/__spark/plan') return planPage();
-
-        // The generated API contract — served in production too (before
-        // middleware, like /__spark/plan), so external consumers and tests get
-        // types for free.
-        if (pathname === '/__spark/openapi.json') return json(openapiDoc(url.origin));
-        if (pathname === '/__spark/client.ts') {
-          return new Response(clientTs(url.origin), {
-            headers: { 'content-type': 'text/typescript; charset=utf-8', 'cache-control': 'no-cache' },
-          });
-        }
 
         // middleware.html runs first, on every request.
         if (routes.middleware) {
@@ -720,6 +805,17 @@ export async function serve(options = {}) {
           for (const [k, v] of Object.entries(extraHeaders)) res.headers.set(k, v);
           return res;
         };
+
+        // The generated API contract — served in production too, so external
+        // consumers and tests get types for free. It names every table, column
+        // and route, so it runs AFTER middleware.html (which can require a
+        // session for it) and `"openapi": false` turns it off.
+        if (config.openapi && pathname === '/__spark/openapi.json') return finish(json(openapiDoc(url.origin)));
+        if (config.openapi && pathname === '/__spark/client.ts') {
+          return finish(new Response(clientTs(url.origin), {
+            headers: { 'content-type': 'text/typescript; charset=utf-8', 'cache-control': 'no-cache' },
+          }));
+        }
 
         // Declarative rate limiting — applied to the app surface (API + pages),
         // never the internal channels, module server, or static uploads. Over
@@ -767,6 +863,12 @@ export async function serve(options = {}) {
           const page = pages.find((p) => p.key === key);
           if (!page) return finish(errorPage(404));
           const pd = pageData(page, cache, pagesDir);
+          // A guarded page's component (its markup + script) is as private as
+          // the page: same guard, evaluated for the route this instance is for.
+          {
+            const g = await guardJson(pd, wrapReq(request, ...pageRequest(page, url), session, srv));
+            if (g) return finish(g);
+          }
           const tables = [...new Set(pd.blocks.filter((b) => b.table).map((b) => b.table))];
           const colsByTable = {};
           if (db) for (const t of tables) colsByTable[t] = await columnsOf(t);
@@ -804,17 +906,12 @@ export async function serve(options = {}) {
           // every hydration boot ("Not found" only after hydrate — the
           // 2026-07-10 field report). SQL :tokens are unaffected either way
           // (resolveToken checks params first, then query).
-          const pageUrl = new URL(url);
-          const params = {};
-          pageUrl.pathname = '/' + page.segs.map((sg) => {
-            const dm = sg.match(/^\[(\w+)\]$/);
-            if (!dm) return sg;
-            const v = url.searchParams.get(dm[1]) ?? '';
-            params[dm[1]] = v;
-            pageUrl.searchParams.delete(dm[1]);
-            return encodeURIComponent(v);
-          }).join('/');
+          const [pageUrl, params] = pageRequest(page, url);
           const req = wrapReq(request, pageUrl, params, session, srv);
+          // The page's guard covers its data too — this endpoint is the same
+          // rows the guarded HTML would have shown.
+          const denied = await guardJson(pd, req);
+          if (denied) return finish(denied);
           const data = {};
           for (const p of pd.plan) data[p.var] = await resolveSource(p, req);
           // {session} the hydration component may read ({path} it derives from
@@ -831,8 +928,19 @@ export async function serve(options = {}) {
 
         if (pathname.startsWith('/uploads/')) {
           const abs = resolve(join(uploadsDir, pathname.slice('/uploads/'.length)));
-          if (abs.startsWith(uploadsDir) && existsSync(abs) && statSync(abs).isFile()) {
-            return finish(new Response(Bun.file(abs)));
+          if (inside(uploadsDir, abs) && existsSync(abs) && statSync(abs).isFile()) {
+            // An upload is a stranger's file on OUR origin. Only passive media
+            // is shown as itself; anything a browser could run as a document
+            // (.html, .svg, .xml, .js, an unknown type) downloads instead, and
+            // if it is opened anyway the sandbox policy gives it no script and
+            // no origin. An .svg still displays inside <img>.
+            const passive = INLINE_UPLOAD.test(abs);
+            return finish(new Response(Bun.file(abs), {
+              headers: passive ? {} : {
+                'content-disposition': 'attachment',
+                'content-security-policy': "default-src 'none'; sandbox",
+              },
+            }));
           }
           return finish(errorPage(404));
         }
@@ -863,7 +971,9 @@ export async function serve(options = {}) {
             const { fields } = await req.body();
             const referer = request.headers.get('referer');
             let back = '/';
-            try { if (referer) { const r = new URL(referer); back = r.pathname + r.search; } } catch { /* keep / */ }
+            // The referer is caller-typed too: `https://us//evil.example` has
+            // the PATH //evil.example, which a Location header reads as a host.
+            try { if (referer) { const r = new URL(referer); back = localPath(r.pathname + r.search) || '/'; } } catch { /* keep / */ }
             if (localPath(fields._redirect)) back = fields._redirect;
             if (res.status < 400) {
               const headers = new Headers({ location: back });
@@ -951,8 +1061,8 @@ export async function serve(options = {}) {
         for (const [k, v] of Object.entries(extraHeaders)) res.headers.set(k, v);
         return res;
       }
-    },
-  });
+    }
+  }
 
   ctx.port = server.port;
   if (!quiet) console.log(`⚡ spark-ssr serving ${root} on http://localhost:${server.port}`);
