@@ -21,7 +21,7 @@
     "spark-html": ">=1.0.0 <2"
   },
   "dependencies": {
-    "linkedom": "^0.18.12"
+    "linkedom": "^0.18.15"
   },
   "repository": {
     "type": "git",
