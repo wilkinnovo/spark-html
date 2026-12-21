@@ -1,0 +1,106 @@
+<section class="page">
+  <a class="back" href="{app.base}/blog">← All posts</a>
+
+  <header class="head">
+    <div class="row1">
+      <span class="tag tag-release">Release</span>
+      <time class="date" datetime="2026-12-21">2026-12-21</time>
+    </div>
+    <h1 class="title">spark-html 1.10.4 and spark-ssr 1.8.0: keep the layout mounted</h1>
+  </header>
+
+  <article class="body">
+    <p>Click a link to the next page and the player in the header keeps playing.
+    In spark-ssr 1.8.0, a layout can opt in to changing just the page inside it.
+    Separately, spark-html 1.10.4 fixes a hydration mismatch when you open a
+    filtered URL directly.</p>
+
+    <h2 id="navigation">Spark SSR: give the slot a <code>navigate</code> attribute</h2>
+    <p>In <code>pages/_layout.html</code>, change the plain slot to
+    <code>&lt;slot navigate&gt;&lt;/slot&gt;</code>. Keep anything that should
+    survive the page change, such as a player or live ticker, outside the slot:</p>
+    <pre spark-ignore><code>&lt;nav&gt;
+  &lt;a href="/"&gt;Now playing&lt;/a&gt;
+  &lt;a href="/schedule"&gt;Schedule&lt;/a&gt;
+&lt;/nav&gt;
+&lt;div import="/components/player"&gt;&lt;/div&gt;
+&lt;main&gt;&lt;slot navigate&gt;&lt;/slot&gt;&lt;/main&gt;</code></pre>
+
+    <p>A direct visit still gets server-rendered HTML. After hydration, ordinary
+    links between pages that share the layout fetch the destination from the
+    server and replace the view without reloading the document. Back and
+    Forward work too. Spark updates the destination's title, canonical URL,
+    and social metadata without carrying over tags from the previous page.</p>
+
+    <p>The old view runs its <code>onMount</code> cleanup, and Spark switches
+    which live tables the view listens to over server-sent events (SSE).
+    Components outside the slot stay mounted. Use a store for client state
+    that the layout and the page both need.</p>
+
+    <p>Plain slots keep their current behavior. If a destination needs a
+    different layout or the request fails, the browser follows the link
+    normally. Same-page query links can still use <code>navigate(event)</code>.
+    See the <a href="{app.base}/ssr#navigation">Spark SSR navigation docs</a>
+    for the full list of fallbacks.</p>
+
+    <h2 id="hydration">Spark HTML: match the component, not the query string</h2>
+    <p>Opening <code>/reports?tab=all</code> could make the browser look for a
+    component named <code>reports?tab=all</code> instead of <code>reports</code>,
+    producing a reserved-name warning and preventing Spark from reusing the
+    server-rendered component. The patch strips the query string only when
+    matching the component name. The request still includes
+    <code>?tab=all</code>, so the server gets the selected filter.</p>
+
+    <h2 id="upgrade">Upgrading</h2>
+    <pre spark-ignore><code>bun add spark-html@1.10.4 spark-ssr@1.8.0</code></pre>
+    <p>Upgrade <code>spark-html</code> for the hydration fix. To use in-place
+    navigation, upgrade <code>spark-ssr</code> and opt in on the layout you want
+    to keep mounted.</p>
+  </article>
+
+  <footer class="postfoot">
+    <a class="back2" href="{app.base}/blog">← All posts</a>
+  </footer>
+</section>
+
+<script>
+  let pageTitle = 'spark-html 1.10.4 and spark-ssr 1.8.0: keep the layout mounted';
+  let pageDescription = 'Opt in to navigation without a full page reload in Spark SSR, and hydrate filtered URLs correctly with the Spark HTML patch.';
+  let ogTitle = pageTitle;
+  let ogDescription = pageDescription;
+  const app = useStore('app');
+</script>
+
+<style>
+  .page { padding: 64px 0 90px; min-height: calc(100vh - 220px); max-width: 720px; }
+  .back, .back2 { font-size: 13px; color: var(--muted); }
+  .back:hover, .back2:hover { color: var(--spark-ink); }
+  .back { display: inline-block; margin-bottom: 28px; }
+  .head { margin-bottom: 30px; }
+  .row1 { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .tag {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    padding: 3px 9px; border-radius: 999px; color: #000; background: var(--spark);
+  }
+  .tag-fix { background: var(--spark); }
+  .tag-release { background: #7ce29b; }
+  .tag-news { background: #8fc6ff; }
+  .date { font-size: 12.5px; color: var(--muted-dim); }
+  .title { font-size: clamp(26px, 4.4vw, 38px); font-weight: 800; letter-spacing: -.03em; line-height: 1.25; }
+
+  /* article prose — matches the docs page's typographic system */
+  .body h2 { font-size: 20px; margin: 40px 0 14px; padding-top: 20px; border-top: 1px solid var(--border); letter-spacing: -.01em; font-weight: 700; scroll-margin-top: 24px; }
+  .body p { margin: 12px 0; font-size: 15px; color: var(--muted); line-height: 1.8; }
+  .body p strong { color: var(--text); font-weight: 600; }
+  .body a { color: var(--spark-ink); }
+  .body code { font-size: 13px; background: var(--surface-2); padding: 2px 6px; color: var(--spark-ink); }
+  .body pre { background: var(--surface); border: 1px solid var(--border); padding: 16px 18px; font-size: 13px; line-height: 1.7; color: var(--muted); overflow-x: auto; margin: 16px 0; white-space: pre; }
+  .body pre code { background: none; padding: 0; color: inherit; }
+
+  .postfoot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); }
+
+  @media (max-width: 720px) {
+    .page { padding: 36px 0 60px; }
+    .body pre { padding: 12px 14px; font-size: 12.5px; }
+  }
+</style>

@@ -57,6 +57,10 @@
       "destination": "/blog/1-8-2-known-issues-sweep.html"
     },
     {
+      "source": "/blog/1-10-4-ssr-1-8-0-keep-layouts-mounted",
+      "destination": "/blog/1-10-4-ssr-1-8-0-keep-layouts-mounted.html"
+    },
+    {
       "source": "/blog/1-10-0-props-at-script-time-one-rule-for-page-scripts",
       "destination": "/blog/1-10-0-props-at-script-time-one-rule-for-page-scripts.html"
     },

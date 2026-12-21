@@ -45,6 +45,7 @@ head({
     '/blog/1-3-0-spark-ssr-api-only-mode': 'Spark — spark-ssr 1.3.0: API-only mode + rate limits',
     '/blog/1-8-1-bind-write-back-ordering': 'Spark — v1.8.1: a same-event bind + handler ordering fix',
     '/blog/1-8-2-known-issues-sweep': 'Spark — 1.8.2 + spark-ssr 1.3.4: the known-issues sweep',
+    '/blog/1-10-4-ssr-1-8-0-keep-layouts-mounted': 'spark-html 1.10.4 and spark-ssr 1.8.0: keep the layout mounted',
     '/blog/1-10-0-props-at-script-time-one-rule-for-page-scripts': 'Spark — 1.10.0: a script sees its props; one rule for page scripts',
     '/blog/ssr-1-5-0-openapi-schemas-api-mode-fixes': 'Spark — spark-ssr 1.5.0: OpenAPI schemas and API-mode fixes',
     '/blog/1-9-0-what-you-write-is-what-renders': 'Spark — 1.9.0: what you write is what renders',
