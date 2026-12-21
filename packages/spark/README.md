@@ -16,7 +16,12 @@ virtual DOM and no build step.
 </style>
 ```
 
-The runtime is 18.00 kB gzipped and has no dependencies.
+The runtime is 17.83 kB gzipped and has no dependencies.
+
+[1.10.4](https://github.com/wilkinnovo/spark-html/releases/tag/v1.10.4)
+fixes a hydration bug. Opening `/reports?tab=all` could show the report
+twice. Spark now uses the path to match the component and keeps the query
+on the request.
 
 ---
 
@@ -295,7 +300,7 @@ port. It needs no config and exits with an error code if it finds something.
 ## Performance
 
 On the [krausest js-framework-benchmark](https://github.com/krausest/js-framework-benchmark),
-spark-html 1.10.0 takes 1.17× as long as hand-written vanilla JS (CPU geomean;
+the 1.10.0 release took 1.17× as long as hand-written vanilla JS (CPU geomean;
 25 iterations against the `vanillajs` reference in the same session, windowed
 Chromium). Vue is at 1.31 and Angular at 1.45 on the published table. Run
 memory is about 1.46× vanilla. Spark is listed in the official benchmark.

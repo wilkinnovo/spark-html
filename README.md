@@ -1,14 +1,17 @@
 <p align="center">
-  <img src="website/public/banner.svg" alt="Spark — HTML that reacts. Built for humans. Single-file reactive components: no compiler, no virtual DOM, no build step." width="880" />
+  <img src="website/public/banner.svg" alt="Spark HTML 1.10.4. HTML that reacts. A counter in one HTML file." width="880" />
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/spark-html"><img alt="npm" src="https://img.shields.io/npm/v/spark-html?color=ffd24a&amp;label=spark-html" /></a>
+  <a href="https://www.npmjs.com/package/spark-ssr"><img alt="spark-ssr on npm" src="https://img.shields.io/npm/v/spark-ssr?color=ffd24a&amp;label=spark-ssr" /></a>
   <img alt="size" src="https://img.shields.io/badge/gzip-17.83%20kB-ffd24a" />
   <img alt="deps" src="https://img.shields.io/badge/dependencies-0-ffd24a" />
   <a href="https://github.com/wilkinnovo/spark-html/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/npm/l/spark-html?color=ffd24a" /></a>
   &middot; <a href="https://spark-html.dev">site</a>
   &middot; <a href="https://spark-html.dev/docs">docs</a>
+  &middot; <a href="https://spark-html.dev/ssr">SSR</a>
+  &middot; <a href="https://github.com/wilkinnovo/spark-html/releases">releases</a>
 </p>
 
 ---
@@ -22,24 +25,29 @@ A Spark component is an `.html` file. The browser loads that file as you wrote
 it, and Spark makes it reactive.
 
 ```html
-<!-- counter.html -->
+<!-- components/counter.html -->
 <h2>Count: {count}</h2>
 <button onclick={inc}>+1</button>
 
 <script>
-  import { fmt } from './format.js';   // standard JS imports work too
   let count = 0;
   function inc() { count++; }
 </script>
 ```
 
-There is no compiler and no virtual DOM. The runtime is 18.00 kB gzipped and
-has no dependencies.
+The runtime is 17.83 kB gzipped and has no dependencies. You can serve the
+component above as a static file. See [Quick start](#quick-start).
 
-On the krausest js-framework-benchmark, spark-html 1.10.0 takes 1.17× as long as
-hand-written vanilla JS (CPU geomean). That puts it ahead of Vue and
-Angular on the published table, without a build step. Details are under
-[Performance](#performance).
+## Latest releases
+
+[**spark-html 1.10.4**](https://github.com/wilkinnovo/spark-html/releases/tag/v1.10.4)
+fixes hydration on links like `/reports?tab=all`. Spark sends the full query
+to the server and matches the component by name, so the report appears once.
+
+[**spark-ssr 1.8.0**](https://github.com/wilkinnovo/spark-html/releases/tag/ssr-v1.8.0)
+adds `<slot navigate></slot>` to layouts. A player in the header can keep
+playing while you browse. Spark updates the title, canonical link and social
+tags as you go. [See the radio player example](https://spark-html.dev/ssr#navigation).
 
 ## Why Spark
 
@@ -97,8 +105,11 @@ files at a URL, so you can even `import` one from a CDN. See
 
 ## Performance
 
+The table below records the 1.10.0 run. The current release is listed under
+[Latest releases](#latest-releases).
+
 These numbers come from the [krausest js-framework-benchmark](https://github.com/krausest/js-framework-benchmark),
-run locally with its webdriver-ts harness: spark-html 1.10.0 and the
+run locally with its webdriver-ts harness using Spark and the
 `vanillajs` reference in the same session, 25 iterations each, windowed
 Chromium. Spark is also listed in the official benchmark (PR #2048).
 
@@ -173,8 +184,8 @@ Why it's fast:
   once on a detached copy of your template. The first real click then runs
   already-optimized code.
 - On the server, [`spark-ssr`](packages/spark-ssr/README.md) compiles each
-  page and component once into a function that writes a string. A request
-  doesn't build a DOM. A 1,000-row page went from about 27 ms to about 4 ms,
+  page and component once into a function that writes a string.
+  A 1,000-row page went from about 27 ms to about 4 ms,
   and public pages are cached in memory in production.
 
 ## Limits
