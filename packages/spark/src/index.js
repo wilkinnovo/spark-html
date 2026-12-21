@@ -319,7 +319,7 @@ async function resolveImportNode(node, scope = null) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const source = await res.text();
 
-    const compName = path.replace(/.*\//, '').replace('.html', '');
+    const compName = base.replace(/.*\//, '').replace('.html', '');
     const { markup, script, style } = parseSFC(source);
 
     // HYDRATION: a prerendered host carries both `import` AND `name` (the

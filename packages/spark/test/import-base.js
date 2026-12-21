@@ -85,6 +85,25 @@ await test('an absolute import path passes through untouched', async () => {
     `absolute path (with query) must be untouched, fetched: ${JSON.stringify(fetched)}`);
 });
 
+await test('SSR hydration keeps the query in the fetch but out of the component name', async () => {
+  for (const path of ['/reports?tab=all', '/reports.html?next=/blog/post']) {
+    body.childNodes = [];
+    fetched.length = 0;
+    parseHTML(`<div import="${path}" name="reports"><p>server output</p></div>`, body);
+    const warnings = [];
+    const warn = console.warn;
+    try {
+      console.warn = (...args) => warnings.push(args.join(' '));
+      await mount();
+      await tick();
+    } finally { console.warn = warn; }
+    assert.deepEqual(fetched, ['/reports.html' + path.slice(path.indexOf('?'))]);
+    assert.equal(body.childNodes[0].getAttribute('name'), 'reports');
+    assert.equal(body.querySelectorAll('p').length, 1);
+    assert.deepEqual(warnings, []);
+  }
+});
+
 await test('SUBDIRECTORY DEPLOYMENT (the 1.0.0 production regression): a site served at /spark-html/ resolves relative imports under /spark-html/', async () => {
   // Fresh runtime instance (Node honors the query string) loading as GitHub
   // Pages does: the document URL is inside a subdirectory, no <base> tag.

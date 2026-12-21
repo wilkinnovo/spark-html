@@ -10,6 +10,13 @@ Versions follow semver; [V1-API-FREEZE.md](V1-API-FREEZE.md) says what counts
 as the public API. Releases before 1.9.0 are summarized in one line each; the
 commit history has the detail.
 
+## spark-html 1.10.4 (2026-12-21)
+
+- Fixed hydration on URLs with a query string. Opening `/reports?tab=all`
+  could make Spark look for a component named `reports?tab=all` and warn
+  that `name` was reserved. Spark now matches `reports` and still sends
+  `?tab=all` to the server.
+
 ## spark-ssr 1.8.0 (2026-12-21)
 
 - Added `<slot navigate></slot>` in layouts. Follow a link between pages
