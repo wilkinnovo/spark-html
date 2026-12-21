@@ -58,6 +58,12 @@ optional scoped `<style>`.
 
 ## spark-ssr — full-stack quick reference
 
+In spark-ssr 1.8.0 and later, use `<slot navigate></slot>` in
+`pages/_layout.html` to keep the layout mounted between compatible pages.
+Use ordinary links. Declare the title, canonical and social tags on each
+page. Spark updates them on navigation. The layout and page have separate
+script scopes. A plain slot keeps normal document navigation.
+
 A page is an HTML file under `pages/`. A `<spark-ssr>` block is the entire
 backend for that page — no separate server file, no ORM, no migrations:
 

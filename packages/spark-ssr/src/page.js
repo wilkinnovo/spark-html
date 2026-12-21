@@ -16,6 +16,8 @@ import { urlSource, globSource, moduleSource } from './sources.js';
 import { singular } from './parse.js';
 import { readFlash, FLASH_COOKIE } from './session.js';
 import { escapeHtml } from './screens.js';
+import { clientComponent } from './hydrate.js';
+import { parseHTML } from 'linkedom';
 import { makeCachePolicy } from './cache.js';
 import { inside } from './static.js';
 import { renderHead } from 'spark-html-head/ssr';
@@ -130,6 +132,7 @@ export function makePage(app) {
     // client page that happens to live in pages/. Gating on plan.length
     // served a dead page: handlers/binds stripped server-side, no client
     // component, no warning (relocation gate: the same file works client-only).
+    if (pd.navigation) return true;
     if (!pd.analysis.interactive) return false;
     const needsDb = pd.plan.some((p) => p.source && DB_SOURCE.has(p.source.kind));
     return !needsDb || !!db;
@@ -155,7 +158,7 @@ export function makePage(app) {
   // suffix around the body.
   const SHELL_MARK = '\u0000SPARK_BODY\u0000';
 
-  function shell(page, body, { hydrate, mount, headExtra = '', scripts = '', routeParamsQS = '' }) {
+  function shell(page, body, { navigation, hydrate, mount, headExtra = '', scripts = '', routeParamsQS = '' }) {
     const title = page.key === 'index' ? 'Spark' : page.key.split('/').pop().replace(/\[|\]/g, '');
     const cssRel = page.key + '.css';
     const hasCss = existsSync(join(app.pagesDir, cssRel));
@@ -189,7 +192,10 @@ export function makePage(app) {
     const importmap = needModules
       ? `<script type="importmap">${JSON.stringify({ imports })}</script>\n`
       : '';
-    const mountJs = mount
+    const mountJs = navigation
+      ? '<script type="application/json" id="__spark-route">' + JSON.stringify(navigation).replace(/</g, '\\u003c') +
+        '</script>\n<script type="module">import { start } from "/__spark/navigation.js"; start();</script>\n'
+      : mount
       ? `<script type="module">import { mount } from 'spark-html'; mount();</script>\n`
       : '';
     // Fail-loud dev layer (live mode ONLY — production responses ship none
@@ -222,7 +228,9 @@ export function makePage(app) {
     // content and project it next to the fresh render — duplicated live UI.
     const compName = page.key.replace(/.*\//, '');
     const pageImportPath = `/__spark/page/${page.key}${routeParamsQS ? '?' + routeParamsQS : ''}`;
-    const host = hydrate
+    const host = navigation
+      ? `<div import="spark-layout" name="spark-layout" data-spark-ssr>${body}</div>`
+      : hydrate
       ? `<div import="${pageImportPath}" name="${compName}" data-spark-ssr>${body}</div>`
       : `<div data-spark-ssr>${body}</div>`;
     const reload = live ? app.RELOAD_CLIENT + '\n' : '';
@@ -380,7 +388,8 @@ export function makePage(app) {
   async function servePage(page, req, extra = null) {
     const pd = app.pageData(page);
 
-    const cacheKey = !extra && req.method === 'GET' && pageCacheable(pd)
+    const navigating = req.headers['x-spark-navigate'] === '1' && req.method === 'GET' && !extra;
+    const cacheKey = !navigating && !extra && req.method === 'GET' && pageCacheable(pd)
       && !(req.headers.cookie || '').includes('spark_')
       ? 'p|' + req.path + '|' + JSON.stringify(Object.entries(req.query).sort())
       : null;
@@ -389,7 +398,7 @@ export function makePage(app) {
       if (hit) {
         return new Response(hit.value.html, {
           status: hit.value.status,
-          headers: { 'content-type': 'text/html; charset=utf-8' },
+          headers: { 'content-type': 'text/html; charset=utf-8', ...(pd.navigation ? { vary: 'X-Spark-Navigate' } : {}) },
         });
       }
     }
@@ -455,6 +464,46 @@ export function makePage(app) {
     const routeParamsQS = new URLSearchParams({ ...req.query, ...req.params }).toString();
     const shellOpts = { hydrate, mount: hydrate || hasComponents, headExtra, scripts: pd.scripts, routeParamsQS };
     const headers = { 'content-type': 'text/html; charset=utf-8' };
+    if (pd.navigation) {
+      headers.vary = 'X-Spark-Navigate';
+      const nav = pd.navigation;
+      const tables = [...new Set(pd.blocks.filter(b=>b.table).map(b=>b.table))];
+      const colsByTable = {};
+      if (db) for (const t of tables) colsByTable[t] = await app.columnsOf(t);
+      const liveTables = tables.filter(t => app.liveTables.has(t));
+      const compile = role => clientComponent({ ...nav[role], key:page.key, navigation:role,
+        tables, colsByTable, liveTables, auto:pd.blocks.find(b=>b.table && b.auto !== undefined)?.auto });
+      const data = Object.fromEntries(pd.plan.map(p=>[p.var,scope[p.var]]));
+      if (pd.analysis.needs.has('session')) data.session = req.session;
+      const title = page.key === 'index' ? 'Spark' : page.key.split('/').pop().replace(/\[|\]/g, '');
+      const { document } = parseHTML('<html><head>'+headExtra+'</head><body></body></html>');
+      const managed = [];
+      for (const node of document.head.children) {
+        const name = node.getAttribute('name'), property = node.getAttribute('property');
+        if (node.localName === 'meta' && /^(description|robots|og:.+|twitter:.+)$/i.test(name || property || '')) {
+          managed.push({ attr:name?'name':'property', key:name || property, value:node.getAttribute('content') || '' });
+        } else if (node.localName === 'link' && node.getAttribute('rel') === 'canonical') {
+          managed.push({ attr:'canonical', value:node.getAttribute('href') });
+        } else continue;
+        node.setAttribute('data-spark-head','');
+      }
+      shellOpts.headExtra = document.head.innerHTML;
+      const payload = { id:app.navigationBuild + nav.id, key:page.key, data, liveTables,
+        title:document.querySelector('title')?.textContent ?? title, managed };
+      if (req.headers['x-spark-view'] !== encodeURIComponent(page.key) || !navigating) payload.view = nav.view.compiled ??= compile('view');
+      if (navigating) {
+        // A branch can explicitly set an HTTP error status. In that case
+        // fall through to the regular HTML response and browser navigation.
+        if (!/<template\b[^>]*\bstatus\s*=/i.test(pd.html)) {
+          return Response.json(payload, {
+            headers: { 'cache-control': 'no-store', vary: 'X-Spark-Navigate, X-Spark-View' },
+          });
+        }
+      }
+      payload.layout = nav.layout.compiled ??= compile('layout');
+      payload.routes = app.pages.map(p => p.segs);
+      shellOpts.navigation = payload;
+    }
     // A shown flash is consumed — clear the cookie so it appears exactly once.
     if (scope.flash) headers['set-cookie'] = FLASH_COOKIE('', { clear: true, secure: req.secure });
 

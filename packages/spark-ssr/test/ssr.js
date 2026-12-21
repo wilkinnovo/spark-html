@@ -2682,5 +2682,55 @@ await test('server-run page scripts: functions, callback lets, imports, useStore
   }
 });
 
+await test('slot navigate serves guarded route data and the SSR head, preserving image groups', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'spark-navigation-'));
+  const pages = join(root, 'pages');
+  mkdirSync(pages);
+  writeFileSync(join(pages, '_layout.html'), `
+    <link rel="canonical" href="https://example.org/">
+    <meta name="robots" content="index,follow">
+    <meta property="og:image" content="layout.png">
+    <nav>{path}</nav><slot navigate></slot>`);
+  writeFileSync(join(pages, 'index.html'), '<h1>Home</h1>');
+  writeFileSync(join(pages, 'report.html'), `
+    <title>{report.name}</title>
+    <link rel="canonical" href="https://example.org/report">
+    <meta name="robots" content="noindex">
+    <meta name="twitter:image" content="report.png">
+    <meta property="og:image" content="first.png">
+    <meta property="og:image:width" content="300">
+    <meta property="og:image" content="second.png">
+    <h1>{report.name}</h1>
+    <spark-ssr>
+      report = ./report.js
+    </spark-ssr>`);
+  writeFileSync(join(root, 'report.js'), 'export default req => ({name:req.query.name, text:"</script><script>oops()</script>"})');
+  writeFileSync(join(pages, 'private.html'), '<spark-ssr guard="session" status="403" /><p>Secret</p>');
+  const s = await serve({root, port:0, quiet:true, watch:false});
+  try {
+    const url = 'http://localhost:' + s.port;
+    const nav = path => fetch(url+path, { headers:{'X-Spark-Navigate':'1'} });
+    const html = await (await fetch(url+'/report?name=First')).text();
+    const { document } = parseHTML(html);
+    assert.equal(document.querySelectorAll('link[rel=canonical]').length, 1);
+    assert.equal(document.querySelector('h1').textContent, 'First');
+    assert.ok(!html.includes('<script>oops()'));
+    const initial = JSON.parse(document.getElementById('__spark-route').textContent);
+    assert.equal(initial.data.report.text, '</script><script>oops()</script>');
+    const result = await nav('/report?name=Second');
+    assert.equal(result.headers.get('cache-control'), 'no-store');
+    const next = await result.json();
+    assert.equal(next.title, 'Second');
+    assert.equal(next.id, initial.id);
+    assert.deepEqual(next.managed, initial.managed.filter(m => m.key !== 'og:title').concat({attr:'property',key:'og:title',value:'Second'}));
+    assert.deepEqual(next.managed.filter(m=>m.key?.startsWith('og:image')).map(m=>m.value), ['first.png','300','second.png']);
+    assert.ok(next.managed.some(m=>m.attr==='canonical' && m.value==='https://example.org/report'));
+    const home = await (await nav('/')).json();
+    assert.ok(home.managed.some(m=>m.key==='robots' && m.value==='index,follow'));
+    assert.ok(!home.managed.some(m=>m.key==='twitter:image'));
+    assert.equal((await nav('/private')).status,403);
+  } finally { await s.stop(true); }
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

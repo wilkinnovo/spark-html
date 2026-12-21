@@ -101,6 +101,42 @@ Variables from the layout's `<spark-ssr>` blocks can be used in every page it
 wraps. Head tags are taken from both the layout and the page, and the page's
 tags win when they conflict.
 
+### Keep the layout on screen between pages
+
+Say your site has a radio player. Put the player in `pages/_layout.html`
+and add `navigate` to the slot. You can open the schedule without cutting
+off the song.
+
+```html
+<audio controls src="/radio.mp3"></audio>
+<nav>
+  <a href="/">Now playing</a>
+  <a href="/schedule">Schedule</a>
+</nav>
+<main><slot navigate></slot></main>
+```
+
+The links are ordinary links. Open one in a new tab and the server sends
+the whole page. Follow it in the same tab after hydration and Spark asks
+the server for the new page's data and markup. The player stays right
+where it is. Back and Forward work the same way.
+
+Put the title, canonical link, description, robots, Open Graph and Twitter
+tags in the page that owns them. Spark uses the same values on a direct
+visit and a click. If a page leaves out a tag, the layout's default comes
+back. With no default, the tag goes away.
+
+With `navigate`, the layout and the page have separate script scopes.
+Use a store for client state they share. When you leave a page, Spark
+runs its `onMount` cleanup and switches the live tables it listens to.
+The layout stays mounted. Links that change just the query string can
+still use `navigate(event)`.
+
+A different layout or build, a separate page CSS file, a server-only
+script or an explicit template status calls for a full page load. If
+the request fails, the browser tries the link normally. Leave off
+`navigate` to keep the default behavior.
+
 ## Named data
 
 ```html

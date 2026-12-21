@@ -25,6 +25,7 @@ import { makeStatic, inside } from './static.js';
 import { makeScreens, escapeHtml } from './screens.js';
 import { makeRequest, json, localPath } from './request.js';
 import { makeCrud } from './crud.js';
+import navigationJS from './navigation.client.js' with { type: 'text' };
 import { makePage } from './page.js';
 import { makeRoutes } from './routes.js';
 import { makeRateLimiter, parseRate, parseWindow } from './ratelimit.js';
@@ -134,18 +135,32 @@ function layoutChain(pageFile, pagesDir) {
 
 // Head merge: layout tags first, page tags after — and the page wins on
 // conflicts (<title>, <meta> with the same name/property). <link>s stack.
-function mergeHeads(parts) {
+function mergeHeads(parts, navigation) {
   const out = new Map();
   let n = 0;
   for (const part of parts) {
+    const groups = new Set();
     for (const line of String(part || '').split('\n')) {
       const tag = line.trim();
       if (!tag) continue;
       let key = null;
       if (/^<title\b/i.test(tag)) key = 'title';
-      else {
-        const nm = tag.match(/\b(?:name|property|http-equiv)\s*=\s*["']([^"']+)["']/i);
-        if (/^<meta\b/i.test(tag) && nm) key = 'meta:' + nm[1].toLowerCase();
+      else if (navigation && /^<link\b[^>]*\brel\s*=\s*["']canonical["']/i.test(tag)) key = 'canonical';
+      else if (/^<meta\b/i.test(tag)) {
+        const nm = tag.match(/\b(name|property|http-equiv)\s*=\s*["']([^"']+)["']/i);
+        if (nm) {
+          const id = nm[2].toLowerCase();
+          key = navigation ? nm[1].toLowerCase() + ':' + id : 'meta:' + id;
+          // Replace an inherited media group as a unit, keeping sibling order.
+          if (navigation && /^(og:image|og:video|og:audio)(:|$)/.test(id)) {
+            const group = id.split(':').slice(0, 2).join(':');
+            if (!groups.has(group)) {
+              for (const k of out.keys()) if (k.startsWith(group + '/')) out.delete(k);
+              groups.add(group);
+            }
+            key = group + '/' + n++;
+          }
+        }
       }
       out.set(key || 'x' + n++, tag);
     }
@@ -185,11 +200,15 @@ function pageData(page, cache, pagesDir) {
   // comment (the template's own explainer text does this) isn't mistaken for
   // the real slot — which would inject the whole page inside the comment.
   let body = pageP.body;
+  let layout = '<div data-spark-outlet><div import="spark-route"></div></div>';
+  let navigate = false;
   for (let i = parsed.length - 2; i >= 0; i--) {
     const lay = parsed[i].body;
     const SLOT = /<slot\b[^>]*>(?:\s*<\/slot>)?/i;
     const { masked, restore } = maskComments(lay);
     const m = masked.match(SLOT);
+    if (m && /\snavigate(?=\s|\/?>)/i.test(m[0])) navigate = true;
+    layout = m ? restore(masked.slice(0, m.index)) + layout + restore(masked.slice(m.index + m[0].length)) : lay + layout;
     body = m
       ? restore(masked.slice(0, m.index)) + body + restore(masked.slice(m.index + m[0].length))
       : lay + body;
@@ -204,7 +223,7 @@ function pageData(page, cache, pagesDir) {
     console.warn(`[spark-ssr] ${page.key}: {${sh.name}} is fed by your declared source; the same-named auto source${sh.overTable ? ` from table="${sh.overTable}"` : ''} is shadowed. If you wanted the raw ${sh.overKind === 'table' ? 'table rows' : 'auto source'}, rename the declared one — the table keeps its schema/CRUD roles either way.`);
   }
   const forms = parsed.flatMap((p) => p.forms);
-  const head = mergeHeads(parsed.map((p) => p.head));
+  const head = mergeHeads(parsed.map((p) => p.head), navigate);
   const scripts = mergeScripts(parsed.map((p) => p.scripts));
 
   // Kept separate from the merged `html`: auto-404 (§3) must only look at
@@ -213,6 +232,20 @@ function pageData(page, cache, pagesDir) {
   // `else` with the page's merged text used to opt every [param] page on
   // the whole site out of auto-404, not just pages that actually wrote one.
   const data = { files: stamps, blocks, html: body, ownBody: pageP.body, head, scripts, code, analysis, plan, forms };
+  // Preserve server-only scripts and page-specific CSS on the document path.
+  // An opted-in layout must never turn a server script into browser code.
+  if (navigate && (!code || analysis.interactive) && !existsSync(join(pagesDir, page.key + '.css'))) {
+    const parents = parsed.slice(0, -1);
+    const parentCode = parents.map(p => p.code).join('\n');
+    const parentAnalysis = mergeAnalyses(parents.map(p => p.analysis));
+    const parentPlan = dataPlan(parentAnalysis, parents.flatMap(p => p.blocks), parentCode);
+    data.navigation = {
+      id: Bun.hash(JSON.stringify([stamps.slice(0, -1), scripts])).toString(36),
+      layout: { html: layout,
+        analysis: parentAnalysis, plan: parentPlan, authorScript: parentCode },
+      view: { html: pageP.body, analysis: pageP.analysis, plan, authorScript: pageP.code },
+    };
+  }
   cache.set(page.file, data);
   return data;
 }
@@ -504,6 +537,8 @@ export async function serve(options = {}) {
   // The page render pipeline (split to src/page.js; response-cache policy in
   // src/cache.js): servePage end to end, plus resolveSource for the
   // /__spark/data endpoints.
+  app.columnsOf = columnsOf;
+  app.navigationBuild = randomUUID();
   const { servePage, resolveSource, guardJson } = makePage(app);
 
   // API-only response for a page: run its declared sources and return the bound
@@ -858,6 +893,9 @@ export async function serve(options = {}) {
           return finish(new Response(body, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' } }));
         }
 
+        if (pathname === '/__spark/navigation.js') {
+          return finish(new Response(navigationJS, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' } }));
+        }
         if (pathname.startsWith('/__spark/page/')) {
           const key = pathname.slice('/__spark/page/'.length).replace(/\.html$/, '');
           const page = pages.find((p) => p.key === key);

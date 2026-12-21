@@ -84,7 +84,7 @@ function scriptDeclared(script, awaitExpr) {
  *  - loop handlers get their row argument.
  *  - the synthesized <script> is appended.
  */
-export function clientComponent({ html, analysis, plan, tables, colsByTable, key, liveTables, authorScript, auto, routeParamsQS }) {
+export function clientComponent({ html, analysis, plan, tables, colsByTable, key, liveTables, authorScript, auto, navigation, routeParamsQS }) {
   const { document } = parseHTML('<!doctype html><html><body>' + html + '</body></html>');
 
   const kids = templateKids;
@@ -168,7 +168,7 @@ export function clientComponent({ html, analysis, plan, tables, colsByTable, key
   })(document.body, null);
 
   return document.body.innerHTML + '\n<script>\n'
-    + clientScript({ analysis, plan, tables, colsByTable, key, liveTables, authorScript, auto, routeParamsQS }) + '</script>\n';
+    + clientScript({ analysis, plan, tables, colsByTable, key, liveTables, authorScript, auto, navigation, routeParamsQS }) + '</script>\n';
 }
 
 // Strip the author's own `let/const/var name = …;` for names the framework
@@ -191,7 +191,7 @@ function stripDeclarations(code, names) {
 // Every generated local/param is `__`-prefixed: the rewriter turns any bare
 // assignment to a top-level state name into a reactive write, so a helper
 // local named `body`/`q`/`row` would clobber the page's own {body}/{q} state.
-export function clientScript({ analysis, plan, tables = [], colsByTable = {}, key, liveTables = [], authorScript = '', auto, routeParamsQS = '' }) {
+export function clientScript({ analysis, plan, tables = [], colsByTable = {}, key, liveTables = [], authorScript = '', auto, navigation, routeParamsQS = '' }) {
   const L = [];
   const provided = new Set();               // names the framework declares
   const defined = definedNames(authorScript); // names the author declares
@@ -218,7 +218,10 @@ export function clientScript({ analysis, plan, tables = [], colsByTable = {}, ke
   // (every instance of this route shares the same /__spark/data/<key> URL).
   // The server resolves it once per request and bakes it on here; see
   // shell()'s routeParamsQS in server.js.
-  L.push(`import __init from '/__spark/data/${key}.js${routeParamsQS ? '?' + routeParamsQS : ''}';`);
+  if (navigation) {
+    L.push("import * as __navigation from '/__spark/navigation.js';");
+    L.push('const __init = __navigation.source();');
+  } else L.push(`import __init from '/__spark/data/${key}.js${routeParamsQS ? '?' + routeParamsQS : ''}';`);
   for (const p of plan) {
     if (authorFunctions.has(p.var)) continue; // author's fn is the client impl
     if (storeBacked.has(p.var)) continue;     // store IS the client state
@@ -261,7 +264,17 @@ export function clientScript({ analysis, plan, tables = [], colsByTable = {}, ke
   // the per-request JSON mirror and reassign the page's vars. Works the same
   // for tables, SQL, URL, glob and module sources. Carries the current query
   // string so ?q / ?sort / ?page-driven sources refetch in context.
-  if (plan.length && !defined.has('refresh')) {
+  if (navigation) {
+    if (!defined.has('refresh')) L.push('function refresh() { return __navigation.reload(); }');
+    if (!defined.has('navigate')) L.push('function navigate(__event) { return __navigation.follow(__event); }');
+    L.push(`onMount(() => __navigation.connect('${navigation}', (__data) => {`);
+    for (const name of provided) {
+      if (name === 'path') L.push('  path = location.pathname;');
+      else if (name === 'session' || plan.some(p => p.var === name)) L.push(`  ${name} = __data.${name};`);
+    }
+    L.push('}));');
+  }
+  if (!navigation && plan.length && !defined.has('refresh')) {
     L.push(`async function refresh() {`);
     L.push(`  const __ls = typeof location !== 'undefined' ? location.search.slice(1) : '';`);
     L.push(`  const __qs = [${JSON.stringify(routeParamsQS)}, __ls].filter(Boolean).join('&');`);
@@ -282,7 +295,7 @@ export function clientScript({ analysis, plan, tables = [], colsByTable = {}, ke
   // cross-path links (a different route) are ignored and fall through to a
   // normal navigation, so this is opt-in sugar on top of refresh(), not a
   // router — no route table, no new concept for pages that don't use it.
-  if (plan.length && !defined.has('navigate')) {
+  if (!navigation && plan.length && !defined.has('navigate')) {
     L.push(`function navigate(e) {`);
     L.push(`  const __a = e.target.closest ? e.target.closest('a') : null;`);
     L.push(`  if (!__a || __a.origin !== location.origin || __a.pathname !== location.pathname) return;`);
@@ -363,7 +376,7 @@ export function clientScript({ analysis, plan, tables = [], colsByTable = {}, ke
   // across live pages) starve the next page's own request until the tab hangs.
   // Reopen and refetch on a back/forward-cache restore.
   const live = liveTables.filter((t) => tables.includes(t));
-  if (live.length && plan.length && !defined.has('refresh')) {
+  if (!navigation && live.length && plan.length && !defined.has('refresh')) {
     L.push(`const __liveTables = ${JSON.stringify(live)};`);
     L.push(`let __live;`);
     L.push(`function __openLive() {`);

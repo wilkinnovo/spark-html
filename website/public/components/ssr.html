@@ -11,6 +11,7 @@
     <a href="#api-mode">API-only mode</a>
     <a href="#rate-limits">Rate limits</a>
     <a href="#routing">Routing &amp; layouts</a>
+    <a href="#navigation">Keep the layout on screen</a>
     <a href="#data">Data sources</a>
     <a href="#guide-sql">Guide: a Pinterest-style app</a>
     <a href="#guide-md">Guide: markdown &amp; modules</a>
@@ -131,6 +132,23 @@ await api.postApiTodos({ title: 'Write docs' });</pre>
     <p>Stylesheets are matched by file name: <code>pages/about.css</code> is linked on <code>/about</code>, and a <code>pages/_layout.css</code> next to a layout is linked on every page the layout wraps. The outermost layout's CSS comes first and the page's own CSS last, so the page's rules win ties (spark-ssr 1.4.0 and later).</p>
     <p>A <code>[param]</code> page whose single-row lookup finds nothing returns a 404 by itself. Every error status has a styled default page; add <code>pages/404.html</code> (or any <code>&lt;status&gt;.html</code>) to replace it. Guards are attributes: <code>&lt;spark-ssr guard="session" redirect="/login" /&gt;</code>, and <code>guard="session.is_admin"</code> works because role columns are copied into the session.</p>
 
+    <h2 id="navigation">Keep the layout on screen</h2>
+    <p>Suppose you run a radio station. Someone starts listening on the home page, then clicks Schedule to see who's on next. A page load stops the music.</p>
+    <p>Put the player in <code>pages/_layout.html</code> and add <code>navigate</code> to the slot (spark-ssr 1.8.0 and later).</p>
+    <pre spark-ignore>&lt;audio controls src="/radio.mp3"&gt;&lt;/audio&gt;
+&lt;nav&gt;
+  &lt;a href="/"&gt;Now playing&lt;/a&gt;
+  &lt;a href="/schedule"&gt;Schedule&lt;/a&gt;
+&lt;/nav&gt;
+&lt;main&gt;&lt;slot navigate&gt;&lt;/slot&gt;&lt;/main&gt;</pre>
+    <p>Start the player and click Schedule. Spark puts <code>pages/schedule.html</code> in the slot. The same player keeps playing. Press Back and you're on the home page again, still listening.</p>
+    <p>Keep writing ordinary links, including in the footer. Open Schedule in a new tab or turn off JavaScript and the server sends the whole page. In the current tab, once Spark has started, the server checks the same guards and supplies the new page's data. If the request fails, the browser follows the link normally.</p>
+    <h3>What happens to the preview image?</h3>
+    <p>Give a show's page its own <code>og:image</code>. When you go back to the schedule, Spark restores the layout's image or drops the tag if there's no default. The title, canonical link, description, robots and other Open Graph and Twitter tags follow the same rule. A crawler that requests the show's URL gets those tags in the HTML.</p>
+    <h3>What belongs in the layout?</h3>
+    <p>Keep anything that needs to carry on between pages outside the slot. The layout and page have separate script scopes with this option. Use a store for state they share. When you leave a page, Spark runs its <code>onMount</code> cleanup and changes which live tables it listens to.</p>
+    <p>You still get a full page load for a different layout or build, a page with its own CSS file, a server-only script or a template that sets an HTTP status. For styles shared by both pages, use <code>_layout.css</code>. A plain <code>&lt;slot&gt;&lt;/slot&gt;</code> keeps the old behavior.</p>
+
     <h2 id="data">Data sources</h2>
     <p>Named sources give the page data without creating an endpoint, which is what most pages need:</p>
     <pre spark-ignore>&lt;spark-ssr&gt;
@@ -246,7 +264,7 @@ export default async (req) =&gt; {
     <p class="note">One thing to know: on a hydrating page the script only runs in the browser, and the server renders from the data sources alone. Compute display values (formatted dates, counts) in the data source, not the page script, or the first render won't have them. A page without handlers doesn't hydrate, so the same script runs on the server instead, once per request.</p>
     <p>Since 1.6.0 that is one rule, not two kinds of script: what works in the browser works on the server. A static <code>import</code> is allowed (<code>/i18n.js</code> is the file in <code>public/</code>, <code>./x.js</code> is relative to <code>pages/</code>, anything else is a package), <code>useStore(name)</code> returns an empty object because stores are browser state, and <code>onMount</code> never runs. <code>req</code>, <code>db</code>, <code>fetch</code> and <code>mail</code> exist only on the server. A layout's script is joined to every page it wraps, so a layout that imports a helper no longer breaks the handler-free pages under it.</p>
     <p>Add <code>live</code> to a table block and every write that goes through the server notifies hydrated pages over SSE. Each open tab reloads its data with its own session, so users still only see their own rows. No socket code.</p>
-    <p>A fifth helper, <code>navigate</code>, is a shortcut for <code>refresh()</code> on links within the same page, like picking a row, paging or switching a tab. <code>&lt;nav onclick={navigate}&gt;</code> catches clicks on <code>&lt;a href="?with=2"&gt;</code> links to the same path, updates the URL with <code>history.pushState</code> and reloads the data with <code>refresh()</code> instead of reloading the page. Without JavaScript it's still a normal link. It only handles links to the current page's path, so a link to another route always really navigates. Like the other helpers it belongs to the page: a component imported with <code>&lt;div import&gt;</code> can't call it, only the page (or a layout, which shares the page's scope).</p>
+    <p>A fifth helper, <code>navigate</code>, is a shortcut for <code>refresh()</code> on links within the same page, like picking a row, paging or switching a tab. <code>&lt;nav onclick={navigate}&gt;</code> catches clicks on <code>&lt;a href="?with=2"&gt;</code> links to the same path, updates the URL with <code>history.pushState</code> and reloads the data with <code>refresh()</code> instead of reloading the page. Without JavaScript it's still a normal link. With a plain slot, links to a different path load a new document. To keep the layout between pages, use <a href="#navigation"><code>&lt;slot navigate&gt;</code></a>. An imported component can use ordinary links without calling the page's helper.</p>
 
     <h2 id="auth">Auth &amp; sessions</h2>
     <p>Email and password sessions are built in. <code>POST /api/users?auth</code> signs in, passwords are hashed when saved, and sessions are HMAC-signed <code>HttpOnly; SameSite=Lax</code> cookies (<code>Secure</code> over HTTPS). Setting up <code>auth</code> gives you working <code>/login</code>, <code>/signup</code> and <code>/logout</code> pages. Signup rejects an identity that already exists (409, with a readable message) and checks on the server that the identity and password are there, the same rules your own forms get.</p>

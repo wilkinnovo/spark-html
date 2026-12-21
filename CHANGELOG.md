@@ -10,6 +10,16 @@ Versions follow semver; [V1-API-FREEZE.md](V1-API-FREEZE.md) says what counts
 as the public API. Releases before 1.9.0 are summarized in one line each; the
 commit history has the detail.
 
+## spark-ssr 1.8.0 (2026-12-21)
+
+- Added `<slot navigate></slot>` in layouts. Follow a link between pages
+  that share the layout and the page changes in place. A player in the
+  header keeps playing. Back and Forward work too.
+- Spark updates the title, canonical link, description, robots, Open Graph
+  and Twitter tags from the destination page. A preview image that belongs
+  to one article no longer follows you back to the index.
+- Plain `<slot></slot>` keeps its existing behavior.
+
 ## spark-html-bun 1.2.0 (2026-12-14)
 
 - Added: `spark build` lists the component files a page is certain to need
