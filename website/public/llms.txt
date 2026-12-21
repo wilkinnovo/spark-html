@@ -16,6 +16,14 @@ blocks declare data (SQL, a table, a URL, a markdown glob, or a JS module) and
 the server infers schema, REST endpoints, and hydration from how the template
 reads it.
 
+## Optional skill for coding agents
+
+- [Build with Spark skill (ZIP)](https://spark-html.dev/downloads/build-with-spark.zip):
+  reactive HTML, SSR with live SSE, and navigation using `<slot navigate>`.
+  Includes a runnable two-page app and checks for hydration and live updates.
+- [Install and invoke the skill](https://spark-html.dev/docs#coding-agents).
+  The ZIP is optional. This file remains the framework reference.
+
 ## Template syntax reference
 
 A component is one `.html` file: markup, then an optional `<script>` (top-level
@@ -50,8 +58,9 @@ optional scoped `<style>`.
 - Reactive statements: `$: total = price * qty` (Svelte-style, re-runs when
   its dependencies change); lifecycle via `onMount(() => { ... return cleanup; })`
 - Components: `<div import="/components/card" title="{t}"></div>` — props are
-  plain attributes, frozen at mount (not reactive after — pass state that must
-  stay live via a store, or inline the UI in the parent instead)
+  plain attributes; props follow their source. In Spark HTML 1.10+, the script
+  sees passed values at startup. The script runs once; use a reactive
+  statement like `$: total = items.length` for derived values that must update
 - Stores: `store('name', initialValue)` creates/gets a shared reactive store;
   `useStore('name')` subscribes a component to it; `derived(fn, [stores])` for
   memoized computed values across stores
@@ -64,8 +73,12 @@ Use ordinary links. Declare the title, canonical and social tags on each
 page. Spark updates them on navigation. The layout and page have separate
 script scopes. A plain slot keeps normal document navigation.
 
-A page is an HTML file under `pages/`. A `<spark-ssr>` block is the entire
-backend for that page — no separate server file, no ORM, no migrations:
+A page is an HTML file under `pages/`. A `<spark-ssr>` block declares where
+the page gets its data. A table-backed page can infer its schema and generate
+CRUD without a separate controller. Named SQL, module, URL, and file sources
+return the data they declare; adding a binding does not change those sources.
+For a persisted database, inspect `bun spark-ssr db diff` before making schema
+changes. Here is the table-backed pattern:
 
     <template each="todo in todos">
       <input type="checkbox" bind:checked="todo.done" onchange={toggle}>
@@ -96,8 +109,9 @@ Ambient helpers — in scope on a hydrating page with zero imports:
   mirror and reassigns the page's vars; source-agnostic (table/SQL/URL/glob/module)
 - `navigate` — wire as `<nav onclick={navigate}>`: intercepts same-origin,
   same-path `<a href="?with=2">` clicks, swaps the URL via `history.pushState`,
-  and refetches via `refresh()` instead of a full reload. Cross-page links fall
-  through untouched. Also wires `popstate` so back/forward reloads correctly.
+  and refetches via `refresh()` instead of a full reload. This helper does not
+  handle different paths. For compatible cross-page links, opt in with
+  `<slot navigate>` on the layout (Spark SSR 1.8.0+).
   Page-scoped like the other four — an imported `<div import="/components/…">`
   component cannot call it (see Limitations).
 
@@ -190,12 +204,9 @@ assets/modules/<pkg>@<version>/, and emits the dev-parity import map
 - **Component-import scope isolation.** A component brought in via
   `<div import="/components/foo">` has its own isolated scope — it cannot call
   ambient helpers (`refresh`/`navigate`/`api_*`) or reactive state declared in
-  the page that imports it, and props are frozen at mount (not reactive
-  after). A layout (`pages/_layout.html`) is the one exception — its vars
-  merge into the page's own scope before compilation, so it CAN use ambient
-  helpers. Pattern for components that need live ambient state: re-derive it
-  from real global browser state directly (e.g. read `location.search`
-  yourself) rather than expecting it to flow in.
+  the page that imports it. Pass values as props or use a store for shared
+  client state. With a plain layout slot, layout and page scripts share a
+  scope; with `<slot navigate>` they have separate script scopes.
 
 ## Docs
 

@@ -1,0 +1,7 @@
+<title>Activity | Spark Live Board</title>
+<h1>Activity</h1>
+<p>This is another view of the same live table.</p>
+<ul id="notes" aria-live="polite">
+  <template each="note in notes" key="note.id"><li>{note.title}</li></template>
+</ul>
+<spark-ssr table="notes" seed="./seed/notes.json" live />

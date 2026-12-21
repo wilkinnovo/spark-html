@@ -6,6 +6,7 @@
     <a href="#concept">The concept</a>
     <a href="#install">Installation</a>
     <a href="#no-build">No build / CDN</a>
+    <a href="#coding-agents">Coding agents</a>
     <a href="#components">Components</a>
     <a href="#syntax">Template syntax</a>
     <a href="#async">Async blocks</a>
@@ -63,6 +64,19 @@ bun add -d spark-html-bun</pre>
     <pre spark-ignore>&lt;div import="https://cdn.jsdelivr.net/gh/you/repo/card.html"&gt;&lt;/div&gt;</pre>
     <p>The page doesn't wait for a component on another server. Everything around it renders and works straight away, and the remote component appears in its place when it arrives. If that server is slow or down, only that one spot stays empty. (Before 1.10.1 the component holding it, and on first load the whole app, waited with it.)</p>
     <p class="note">The file you ship is the file that runs, and installing Spark can be a single <code>&lt;script&gt;</code> tag. There's a complete example in <code>examples/no-build</code>, and the <strong>URL import</strong> tab on the home page loads a component from a CDN.</p>
+
+    <h2 id="coding-agents">Build with a coding agent</h2>
+    <p>Spark is built for humans. If you use a coding agent, the optional
+      <a href="/downloads/build-with-spark.zip" download>Build with Spark skill (ZIP)</a>
+      gives it recipes for reactive HTML, Spark SSR, live updates, and in-place navigation.
+      No package or runtime changes are needed to install the skill.</p>
+    <ol>
+      <li>Unzip the download and keep the whole <code>build-with-spark</code> folder, including its examples and references.</li>
+      <li>From your app's root, put the folder at <code>.agents/skills/build-with-spark</code> for <a href="https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills">Codex</a> or <code>.claude/skills/build-with-spark</code> for <a href="https://code.claude.com/docs/en/skills#choose-where-skills-load">Claude Code</a>.</li>
+      <li>Open a session in the app. Invoke <code>$build-with-spark</code> in Codex or <code>/build-with-spark</code> in Claude Code, then describe what to build.</li>
+    </ol>
+    <p>Try: “Build a two-page Spark SSR app with a live list. Verify that switching pages keeps the layout mounted and that an update in one tab appears in the other.”</p>
+    <p>Using another agent? Put the folder in its Agent Skills directory, or point it to <a href="/llms.txt"><code>llms.txt</code></a> for the framework reference if it doesn't load skills.</p>
 
     <h2 id="components">Components</h2>
     <p>A component is a plain <code>.html</code> file containing markup, an optional <code>&lt;script&gt;</code>, and an optional <code>&lt;style&gt;</code>:</p>

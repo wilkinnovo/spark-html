@@ -1,0 +1,11 @@
+<title>Board | Spark Live Board</title>
+<h1>Live board</h1>
+<form method="post" action="/api/notes" redirect="/">
+  <label for="note">Note</label>
+  <input id="note" name="title" required maxlength="120">
+  <button type="submit">Add note</button>
+</form>
+<ul id="notes" aria-live="polite">
+  <template each="note in notes" key="note.id"><li>{note.title}</li></template>
+</ul>
+<spark-ssr table="notes" seed="./seed/notes.json" live />

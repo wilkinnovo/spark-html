@@ -38,6 +38,14 @@ it, and Spark makes it reactive.
 The runtime is 17.83 kB gzipped and has no dependencies. You can serve the
 component above as a static file. See [Quick start](#quick-start).
 
+## Build with a coding agent
+
+Download [Build with Spark](https://spark-html.dev/downloads/build-with-spark.zip),
+then follow the [install and first-prompt guide](https://spark-html.dev/docs#coding-agents)
+for Codex or Claude Code. The skill includes three recipes and a runnable Spark
+SSR app. It is optional and installs nothing in the runtime. Its
+[source is in this repo](skills/build-with-spark/).
+
 ## Latest releases
 
 [**spark-html 1.10.4**](https://github.com/wilkinnovo/spark-html/releases/tag/v1.10.4)

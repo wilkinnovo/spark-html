@@ -1,0 +1,7 @@
+{
+  "name": "spark-live-board-example",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "spark-ssr start" },
+  "dependencies": { "spark-html": "1.10.4", "spark-ssr": "1.8.0" }
+}

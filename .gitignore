@@ -15,6 +15,7 @@ dist
 # carry all of them) — design notes, not public docs
 /*.md
 !/README.md
+!/AGENTS.md
 !/benchmarks.md
 !/V1-API-FREEZE.md
 !/CHANGELOG.md
