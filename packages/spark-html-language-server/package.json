@@ -19,7 +19,7 @@
     "test": "node test/lsp.js"
   },
   "devDependencies": {
-    "prettier": "^3.3.3",
+    "prettier": "^3.10.3",
     "prettier-plugin-spark": "*"
   },
   "files": [
